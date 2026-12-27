@@ -1,7 +1,7 @@
 [package]
 name = "physics-lab-3"
 version = "1.0.0"
-description = "PHYSICS LAB 3 — المختبر التفاعلي لفيزياء الثالث المتوسط"
+description = "PHYSICS LAB 3 - Interactive 3D Physics Lab"
 authors = ["PHYSICS LAB 3"]
 edition = "2021"
 

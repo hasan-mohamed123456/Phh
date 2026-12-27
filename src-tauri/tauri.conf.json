@@ -12,6 +12,7 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "PHYSICS LAB 3 — المختبر التفاعلي لفيزياء الثالث المتوسط",
         "width": 1366,
         "height": 820,
