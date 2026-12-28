@@ -518,7 +518,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         knob.position.set(0, 1.04, 0);
         resBox.add(knob);
         addBananaJack(resBox, -0.58, 0.25, 0.59, 0xef4444);
-        addBananaJack(resBox, 0.58, 0.25, 0.59, 0xf97316);
+        addBananaJack(resBox, 0.58, 0.25, 0.59, 0x2563eb);
         appGroup.add(resBox);
         draggableObjects.push(resBox);
 
@@ -536,7 +536,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         vm.add(vmScrMesh);
         screens.push({ ctx: vmScr.ctx, texture: vmScr.texture, kind: 'voltmeter' });
         addBananaJack(vm, -0.62, 0.28, 0.69, 0xef4444);
-        addBananaJack(vm, 0.62, 0.28, 0.69, 0x111827);
+        addBananaJack(vm, 0.62, 0.28, 0.69, 0x2563eb);
         appGroup.add(vm);
         draggableObjects.push(vm);
 
@@ -643,10 +643,10 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
           new THREE.Vector3(3.5, 0.28, -0.35),
         ];
         [w1, w3, w4].forEach((pts) => {
-          appGroup.add(createCurvedWire(pts, 0xf97316, 0.048));
+          appGroup.add(createCurvedWire(pts, 0xef4444, 0.048));
           buildFlowParticles(new THREE.CatmullRomCurve3(pts), 4, 0xfde047);
         });
-        [w2, w5, w6].forEach((pts) => appGroup.add(createCurvedWire(pts, 0x38bdf8, 0.046)));
+        [w2, w5, w6].forEach((pts) => appGroup.add(createCurvedWire(pts, 0x2563eb, 0.046)));
       }
 
       // ────────────────────────────────────────────────
@@ -1048,11 +1048,13 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
           new THREE.Vector3(-1.9, 0.45, 1.25),
           new THREE.Vector3(-2.6, 0.3, 0.8),
         ];
-        [loop1, loop2, loop3].forEach((pts) => {
-          appGroup.add(createCurvedWire(pts, 0xf97316, 0.045));
-          buildFlowParticles(new THREE.CatmullRomCurve3(pts), 4, 0x38bdf8);
+        [loop1, loop2].forEach((pts) => {
+          appGroup.add(createCurvedWire(pts, 0xef4444, 0.046));
+          buildFlowParticles(new THREE.CatmullRomCurve3(pts), 4, 0xfde047);
         });
-        appGroup.add(createCurvedWire([new THREE.Vector3(1.15, 0.35, 0.85), new THREE.Vector3(2.2, 0.35, -0.2)], 0x38bdf8, 0.038));
+        appGroup.add(createCurvedWire(loop3, 0x2563eb, 0.046));
+        buildFlowParticles(new THREE.CatmullRomCurve3(loop3), 4, 0x93c5fd);
+        appGroup.add(createCurvedWire([new THREE.Vector3(1.15, 0.35, 0.85), new THREE.Vector3(2.2, 0.35, -0.2)], 0x2563eb, 0.038));
 
         // Short-circuit bypass thick wire across bulb 1
         const sw = createCurvedWire(
@@ -1105,7 +1107,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         const p1 = [new THREE.Vector3(-1.78, 2.35, 0), new THREE.Vector3(0.2, 2.55, -0.4), new THREE.Vector3(1.6, 0.6, 0.6)];
         const p2 = [new THREE.Vector3(-0.82, 2.35, 0), new THREE.Vector3(0.5, 1.9, 0.7), new THREE.Vector3(2.8, 0.6, 0.6)];
         appGroup.add(createCurvedWire(p1, 0xef4444, 0.044));
-        appGroup.add(createCurvedWire(p2, 0x38bdf8, 0.044));
+        appGroup.add(createCurvedWire(p2, 0x2563eb, 0.044));
         buildFlowParticles(new THREE.CatmullRomCurve3(p2), 5, 0xfde047);
       }
 
@@ -1148,9 +1150,9 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
 
         const lw = [new THREE.Vector3(-1.35, 0.55, 0), new THREE.Vector3(-0.75, 0.85, 0)];
         const rw = [new THREE.Vector3(1.35, 0.85, 0), new THREE.Vector3(1.95, 0.55, 0)];
-        appGroup.add(createCurvedWire(lw, 0xf97316, 0.055));
-        appGroup.add(createCurvedWire(rw, 0xf97316, 0.055));
-        appGroup.add(createCurvedWire([new THREE.Vector3(-1.35, 0.25, 0.4), new THREE.Vector3(1.95, 0.25, 0.4)], 0x38bdf8, 0.048));
+        appGroup.add(createCurvedWire(lw, 0xef4444, 0.055));
+        appGroup.add(createCurvedWire(rw, 0xef4444, 0.055));
+        appGroup.add(createCurvedWire([new THREE.Vector3(-1.35, 0.25, 0.4), new THREE.Vector3(1.95, 0.25, 0.4)], 0x2563eb, 0.048));
         appGroup.add(createCurvedWire([new THREE.Vector3(-1.35, 0.15, -0.45), new THREE.Vector3(1.95, 0.15, -0.45)], 0x10b981, 0.045));
       }
 
@@ -1558,9 +1560,22 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
 
       if (dynamicRefs.electronFlow) {
         let speedScale = 0;
-        if (mode === 'circuit_rc_visual') speedScale = st.rcSwitch === 'off' ? 0 : THREE.MathUtils.clamp(st.rcCurrentMa * 0.65, -2.5, 2.5);
-        else if (mode === 'circuit_ohms_law') speedScale = st.switchClosed ? 1.2 : 0;
-        else if (mode === 'battery_lemon_cell') speedScale = 0.85 * st.acidConcentration;
+        if (mode === 'circuit_rc_visual') {
+          speedScale = st.rcSwitch === 'off' ? 0 : THREE.MathUtils.clamp(st.rcCurrentMa * 0.65, -2.5, 2.5);
+        } else if (mode === 'circuit_ohms_law') {
+          const req =
+            st.circuitMode === 'series'
+              ? st.r1Ohm + st.r2Ohm
+              : st.circuitMode === 'parallel'
+                ? 1 / (1 / Math.max(0.1, st.r1Ohm) + 1 / Math.max(0.1, st.r2Ohm))
+                : st.circuitMode === 'short'
+                  ? 0.2
+                  : st.r1Ohm;
+          const liveI = st.switchClosed ? st.circuitVoltage / Math.max(0.1, req) : 0;
+          speedScale = liveI > 0.01 ? THREE.MathUtils.clamp(liveI * 0.55, 0.18, 3.2) : 0;
+        } else if (mode === 'battery_lemon_cell') {
+          speedScale = st.isRunning ? 0.85 * st.acidConcentration : 0;
+        }
 
         dynamicRefs.electronFlow.forEach((ef) => {
           ef.mesh.visible = Math.abs(speedScale) > 0.02;
@@ -1640,15 +1655,24 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       }
 
       if (mode === 'circuit_ohms_law' && dynamicRefs.bulbGlow1 && dynamicRefs.bulbGlow2) {
-        const powerFactor = st.switchClosed ? THREE.MathUtils.clamp(st.circuitVoltage / 12, 0.2, 1.6) : 0;
+        const req =
+          st.circuitMode === 'series'
+            ? st.r1Ohm + st.r2Ohm
+            : st.circuitMode === 'parallel'
+              ? 1 / (1 / Math.max(0.1, st.r1Ohm) + 1 / Math.max(0.1, st.r2Ohm))
+              : st.circuitMode === 'short'
+                ? 0.2
+                : st.r1Ohm;
+        const liveI = st.switchClosed ? st.circuitVoltage / Math.max(0.1, req) : 0;
+        const powerFactor = st.switchClosed ? THREE.MathUtils.clamp(liveI / 1.5, 0.12, 2.2) : 0;
         const b1Int =
-          !st.switchClosed ? 0 : st.circuitMode === 'short' ? 0 : st.circuitMode === 'series' ? powerFactor * 0.85 : powerFactor * 1.6;
+          !st.switchClosed ? 0 : st.circuitMode === 'short' ? 0 : st.circuitMode === 'series' ? powerFactor * 0.9 : powerFactor * 1.45;
         const b2Int =
-          !st.switchClosed ? 0 : st.circuitMode === 'single' ? 0 : st.circuitMode === 'short' ? powerFactor * 2.1 : st.circuitMode === 'series' ? powerFactor * 0.85 : powerFactor * 1.6;
+          !st.switchClosed ? 0 : st.circuitMode === 'single' ? 0 : st.circuitMode === 'short' ? powerFactor * 2.3 : st.circuitMode === 'series' ? powerFactor * 0.9 : powerFactor * 1.45;
         dynamicRefs.bulbGlow1.emissiveIntensity = b1Int;
         dynamicRefs.bulbGlow2.emissiveIntensity = b2Int;
-        if (dynamicRefs.bulbLight1) dynamicRefs.bulbLight1.intensity = b1Int * 1.4;
-        if (dynamicRefs.bulbLight2) dynamicRefs.bulbLight2.intensity = b2Int * 1.4;
+        if (dynamicRefs.bulbLight1) dynamicRefs.bulbLight1.intensity = b1Int * 1.5;
+        if (dynamicRefs.bulbLight2) dynamicRefs.bulbLight2.intensity = b2Int * 1.5;
         if (dynamicRefs.shortWire) dynamicRefs.shortWire.visible = st.circuitMode === 'short';
       }
 

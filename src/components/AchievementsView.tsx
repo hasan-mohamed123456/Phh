@@ -62,6 +62,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
         streakDays: Number(parsed.streakDays) || 1,
         lastActiveIso: new Date().toISOString(),
         studentName: typeof parsed.studentName === 'string' && parsed.studentName.trim() ? parsed.studentName : progress.studentName,
+        curriculumGrade: parsed.curriculumGrade === 'grade6' ? 'grade6' : progress.curriculumGrade || 'grade3',
       });
       setNotice({ type: 'ok', text: 'تم استيراد تقدم الطالب بنجاح من الملف الاحتياطي.' });
     } catch {

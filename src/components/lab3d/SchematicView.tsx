@@ -53,9 +53,9 @@ export const SchematicView: React.FC<SchematicViewProps> = ({ simMode, simState,
         <div className="rounded-xl border border-sky-500/20 bg-[#0d1f36] p-4">
           <p className="mb-2 text-xs font-bold text-amber-400">المخطط الرمزي لدارة RC (شحن / تفريغ)</p>
           <svg viewBox="0 0 560 150" className="w-full max-h-36">
-            <path d="M80 120 L80 40 L210 40" stroke="#f97316" strokeWidth="3" fill="none" />
-            <path d="M270 40 L440 40 L440 70" stroke="#38bdf8" strokeWidth="3" fill="none" />
-            <path d="M440 96 L440 120 L80 120" stroke="#38bdf8" strokeWidth="3" fill="none" />
+            <path d="M80 120 L80 40 L210 40" stroke="#ef4444" strokeWidth="3" fill="none" />
+            <path d="M270 40 L440 40 L440 70" stroke="#ef4444" strokeWidth="3" fill="none" />
+            <path d="M440 96 L440 120 L80 120" stroke="#2563eb" strokeWidth="3" fill="none" />
             {/* DC Battery */}
             <rect x="60" y="65" width="40" height="28" fill="#0d1f36" />
             <line x1="65" y1="73" x2="95" y2="73" stroke="#f8fafc" strokeWidth="4" />
@@ -92,11 +92,12 @@ export const SchematicView: React.FC<SchematicViewProps> = ({ simMode, simState,
           مخطط الدائرة الكهربائية — {simState.circuitMode === 'series' ? 'ربط التوالي' : simState.circuitMode === 'parallel' ? 'ربط التوازي' : simState.circuitMode === 'short' ? 'الدائرة القصيرة' : 'مقاومة مفردة'}
         </p>
         <svg viewBox="0 0 600 260" className="w-full max-w-2xl rounded-xl border border-sky-500/20 bg-[#0d1f36] p-2">
-          <rect x="70" y="50" width="460" height="160" fill="none" stroke="#38bdf8" strokeWidth="3" rx="6" />
+          <path d="M70 210 L70 50 L530 50" fill="none" stroke="#ef4444" strokeWidth="3" />
+          <path d="M530 50 L530 210 L70 210" fill="none" stroke="#2563eb" strokeWidth="3" />
           {/* Battery bottom */}
           <rect x="275" y="196" width="50" height="28" fill="#0d1f36" />
-          <line x1="290" y1="190" x2="290" y2="230" stroke="#f8fafc" strokeWidth="4" />
-          <line x1="308" y1="200" x2="308" y2="220" stroke="#f8fafc" strokeWidth="2.5" />
+          <line x1="290" y1="190" x2="290" y2="230" stroke="#ef4444" strokeWidth="4" />
+          <line x1="308" y1="200" x2="308" y2="220" stroke="#2563eb" strokeWidth="2.5" />
           <text x="300" y="246" fill="#fef08a" fontSize="14" textAnchor="middle">{simState.circuitVoltage} V</text>
           {/* Ammeter left */}
           <circle cx="70" cy="130" r="24" fill="#071120" stroke={simState.wrongAmmeterParallel ? '#ef4444' : '#eab308'} strokeWidth="3" />
@@ -105,10 +106,10 @@ export const SchematicView: React.FC<SchematicViewProps> = ({ simMode, simState,
           {/* Resistors top */}
           {simState.circuitMode === 'parallel' ? (
             <>
-              <rect x="210" y="34" width="76" height="32" fill="#1e3a5f" stroke="#f97316" strokeWidth="2.5" rx="4" />
+              <rect x="210" y="34" width="76" height="32" fill="#1e3a5f" stroke="#ef4444" strokeWidth="2.5" rx="4" />
               <text x="248" y="55" fill="#fff" fontSize="13" textAnchor="middle">R₁={simState.r1Ohm}Ω</text>
-              <path d="M170 50 L170 105 L420 105 L420 50" stroke="#38bdf8" strokeWidth="3" fill="none" />
-              <rect x="210" y="89" width="76" height="32" fill="#1e3a5f" stroke="#f97316" strokeWidth="2.5" rx="4" />
+              <path d="M170 50 L170 105 L420 105 L420 50" stroke="#2563eb" strokeWidth="3" fill="none" />
+              <rect x="210" y="89" width="76" height="32" fill="#1e3a5f" stroke="#ef4444" strokeWidth="2.5" rx="4" />
               <text x="248" y="110" fill="#fff" fontSize="13" textAnchor="middle">R₂={simState.r2Ohm}Ω</text>
             </>
           ) : (

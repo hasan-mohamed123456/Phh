@@ -24,6 +24,8 @@ export interface QuizAttempt {
   dateIso: string;
 }
 
+export type CurriculumGrade = 'grade3' | 'grade6';
+
 export interface StudentProgress {
   completedExperiments: string[];
   viewedChapters: number[];
@@ -33,6 +35,7 @@ export interface StudentProgress {
   streakDays: number;
   lastActiveIso: string;
   studentName: string;
+  curriculumGrade: CurriculumGrade;
 }
 
 const DEFAULT_PROGRESS: StudentProgress = {
@@ -44,6 +47,7 @@ const DEFAULT_PROGRESS: StudentProgress = {
   streakDays: 1,
   lastActiveIso: new Date().toISOString(),
   studentName: 'طالب الثالث المتوسط',
+  curriculumGrade: 'grade3',
 };
 
 const DB_NAME = 'physics_lab_3_db';

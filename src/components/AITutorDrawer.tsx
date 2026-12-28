@@ -1,0 +1,286 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Bot,
+  Loader2,
+  Send,
+  Sparkles,
+  Square,
+  Trash2,
+  Volume2,
+  X,
+} from 'lucide-react';
+import { CurriculumGrade } from '../services/storage';
+import { useVoiceNarration } from '../hooks/useVoiceNarration';
+
+export interface TutorContextInfo {
+  title: string;
+  details: string;
+}
+
+interface TutorMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+interface AITutorDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  grade: CurriculumGrade;
+  context: TutorContextInfo;
+  prefillQuestion?: string | null;
+  onConsumePrefill?: () => void;
+}
+
+const QUICK_PROMPTS = [
+  'ما القانون المناسب لهذه التجربة أو المسألة؟',
+  'أعطني أول خطوة للحل دون إعطائي الجواب.',
+  'اشرح لي الفكرة العلمية ببساطة.',
+  'كيف أقرأ النتيجة وأستنتج العلاقة؟',
+];
+
+export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
+  open,
+  onClose,
+  grade,
+  context,
+  prefillQuestion,
+  onConsumePrefill,
+}) => {
+  const [messages, setMessages] = useState<TutorMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const voice = useVoiceNarration();
+
+  useEffect(() => {
+    if (open && prefillQuestion) {
+      setInput(prefillQuestion);
+      onConsumePrefill?.();
+    }
+  }, [open, prefillQuestion, onConsumePrefill]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, loading]);
+
+  if (!open) return null;
+
+  const sendMessage = async (rawText: string) => {
+    const question = rawText.trim();
+    if (!question || loading) return;
+    setError(null);
+    setInput('');
+
+    const userMsg: TutorMessage = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      text: question,
+    };
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+    setLoading(true);
+
+    try {
+      const res = await fetch('/api/tutor/hint', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          grade,
+          question,
+          contextTitle: context.title,
+          contextDetails: context.details,
+          history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
+      if (!res.ok || !data.reply) {
+        throw new Error(data.error || 'تعذّر الحصول على رد من المساعد الذكي.');
+      }
+      setMessages((prev) => [
+        ...prev,
+        { id: `a-${Date.now()}`, role: 'assistant', text: data.reply! },
+      ]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'حدث خطأ أثناء الاتصال.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:justify-start sm:p-4">
+      <div
+        dir="rtl"
+        className="flex h-[84vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-sky-500/35 bg-[#081526] shadow-2xl sm:h-[620px] sm:rounded-3xl"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-sky-500/20 bg-[#0c1b30] px-4 py-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-slate-950">
+              <Bot className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-extrabold text-white">المساعد الفيزيائي الذكي</h2>
+              <p className="truncate text-[11px] text-sky-400">
+                {grade === 'grade6' ? 'منهج السادس العلمي' : 'منهج الثالث المتوسط'} · تلميحات فقط دون حل مباشر
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            {messages.length > 0 && (
+              <button
+                onClick={() => {
+                  voice.stop();
+                  setMessages([]);
+                  setError(null);
+                }}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-red-500/15 hover:text-red-300"
+                title="مسح المحادثة"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
+            <button
+              onClick={() => {
+                voice.stop();
+                onClose();
+              }}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-sky-500/20 hover:text-white"
+              title="إغلاق"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Active Context Banner */}
+        {context.title && (
+          <div className="border-b border-sky-500/15 bg-[#071120] px-4 py-2 text-[11px] text-slate-300">
+            <span className="font-bold text-amber-400">السياق الحالي: </span>
+            <span>{context.title}</span>
+          </div>
+        )}
+
+        {/* Messages */}
+        <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+          {messages.length === 0 && (
+            <div className="space-y-3 py-4">
+              <div className="rounded-2xl border border-sky-500/20 bg-[#0c1b30] p-3.5 text-xs leading-relaxed text-slate-200">
+                <div className="mb-1 flex items-center gap-1.5 font-bold text-sky-300">
+                  <Sparkles className="h-4 w-4" />
+                  مرحباً بك! أنا مرشدك الفيزيائي
+                </div>
+                اسألني عن أي خطوة في التجربة أو المسألة؛ سأساعدك بالتلميح والقانون المناسب وطريقة التفكير حتى تصل للحل بنفسك.
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-bold text-slate-400">أسئلة سريعة:</p>
+                {QUICK_PROMPTS.map((qp) => (
+                  <button
+                    key={qp}
+                    onClick={() => void sendMessage(qp)}
+                    className="block w-full rounded-xl border border-sky-500/20 bg-[#0c1b30] px-3 py-2 text-right text-xs text-slate-200 transition hover:border-sky-400 hover:bg-[#12294a]"
+                  >
+                    {qp}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {messages.map((m) => (
+            <div
+              key={m.id}
+              className={`flex flex-col ${m.role === 'user' ? 'items-start' : 'items-end'}`}
+            >
+              <div
+                className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line ${
+                  m.role === 'user'
+                    ? 'bg-sky-500 font-semibold text-slate-950'
+                    : 'border border-sky-500/25 bg-[#0f223d] text-slate-100'
+                }`}
+              >
+                {m.text}
+                {m.role === 'assistant' && (
+                  <div className="mt-2 flex items-center gap-1.5 border-t border-sky-500/15 pt-1.5">
+                    {voice.speakingId === m.id ? (
+                      <button
+                        onClick={voice.stop}
+                        className="flex items-center gap-1 rounded-lg bg-red-500/20 px-2 py-0.5 text-[10px] font-bold text-red-200"
+                      >
+                        <Square className="h-3 w-3" />
+                        إيقاف
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => void voice.speakAi(m.id, m.text)}
+                          disabled={voice.loadingId === m.id}
+                          className="flex items-center gap-1 rounded-lg bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-200 hover:bg-sky-500/30"
+                        >
+                          {voice.loadingId === m.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Volume2 className="h-3 w-3" />
+                          )}
+                          استمع
+                        </button>
+                        <button
+                          onClick={() => voice.speakBrowser(m.id, m.text)}
+                          className="rounded-lg bg-slate-700/60 px-2 py-0.5 text-[10px] text-slate-200 hover:bg-slate-600"
+                        >
+                          قراءة سريعة
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+
+          {loading && (
+            <div className="flex items-center gap-2 text-xs text-sky-300">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              يفكّر المساعد في تلميح مناسب...
+            </div>
+          )}
+
+          {(error || voice.error) && (
+            <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+              {error || voice.error}
+            </div>
+          )}
+
+          <div ref={bottomRef} />
+        </div>
+
+        {/* Input */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void sendMessage(input);
+          }}
+          className="flex items-center gap-2 border-t border-sky-500/20 bg-[#0c1b30] p-3"
+        >
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="اكتب سؤالك عن التجربة أو المسألة..."
+            className="flex-1 rounded-xl border border-sky-500/25 bg-[#071120] px-3 py-2.5 text-xs text-white placeholder-slate-400 focus:border-sky-400 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={loading || !input.trim()}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-slate-950 transition hover:bg-sky-400 disabled:opacity-40"
+            title="إرسال"
+          >
+            <Send className="h-4 w-4" />
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};

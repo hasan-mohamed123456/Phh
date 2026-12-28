@@ -1,22 +1,28 @@
 import React, { useMemo, useState } from 'react';
 import {
   Award,
+  Bot,
   CheckCircle2,
   Clock,
   HelpCircle,
+  Infinity as InfinityIcon,
   RotateCcw,
   Shuffle,
   Star,
   XCircle,
 } from 'lucide-react';
 import { QUIZ_CHAPTER_NAMES, QUIZ_QUESTIONS, QuestionType, QuizQuestion } from '../data/quizzesAndProblems';
-import { QuizAttempt } from '../services/storage';
+import { CurriculumGrade, QuizAttempt } from '../services/storage';
+import { InfiniteQuestionsPanel } from './InfiniteQuestionsPanel';
 import { DeviceMode } from './VirtualLabView';
 
 interface QuizzesViewProps {
   deviceMode: DeviceMode;
+  grade: CurriculumGrade;
   recentAttempts: QuizAttempt[];
   onRecordAttempt: (attempt: QuizAttempt) => void;
+  onAskTutor: (prompt: string, title: string, details: string) => void;
+  onProblemSolved?: () => void;
 }
 
 const TYPE_LABELS: Record<'all' | QuestionType, string> = {
@@ -59,12 +65,17 @@ function getGradeLabel(pct: number): { label: string; color: string } {
 
 export const QuizzesView: React.FC<QuizzesViewProps> = ({
   deviceMode,
+  grade,
   recentAttempts,
   onRecordAttempt,
+  onAskTutor,
+  onProblemSolved,
 }) => {
   const [chapterFilter, setChapterFilter] = useState<number | 'ministerial'>(1);
   const [typeFilter, setTypeFilter] = useState<'all' | QuestionType>('all');
-  const [studyMode, setStudyMode] = useState<'practice' | 'exam'>('practice');
+  const [studyMode, setStudyMode] = useState<'practice' | 'exam' | 'infinite'>(() =>
+    grade === 'grade6' ? 'infinite' : 'practice'
+  );
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [checkedPracticeIds, setCheckedPracticeIds] = useState<string[]>([]);
   const [revealedOpen, setRevealedOpen] = useState<string[]>([]);
@@ -114,7 +125,7 @@ export const QuizzesView: React.FC<QuizzesViewProps> = ({
   }, [baseQuestions, submitted, onlyMistakes, answers]);
 
   const pct = objectiveQuestions.length > 0 ? Math.round((score / objectiveQuestions.length) * 100) : 0;
-  const grade = getGradeLabel(pct);
+  const scoreGrade = getGradeLabel(pct);
 
   const resetQuiz = () => {
     setAnswers({});
@@ -180,6 +191,18 @@ export const QuizzesView: React.FC<QuizzesViewProps> = ({
             >
               اختبار نهائي
             </button>
+            <button
+              onClick={() => {
+                setStudyMode('infinite');
+                resetQuiz();
+              }}
+              className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition whitespace-nowrap ${
+                studyMode === 'infinite' ? 'bg-emerald-500 text-slate-950' : 'text-emerald-300 hover:text-white'
+              }`}
+            >
+              <InfinityIcon className="h-3.5 w-3.5" />
+              لا نهائي
+            </button>
           </div>
 
           <button
@@ -204,6 +227,14 @@ export const QuizzesView: React.FC<QuizzesViewProps> = ({
         </div>
       </div>
 
+      {studyMode === 'infinite' ? (
+        <InfiniteQuestionsPanel
+          grade={grade}
+          onAskTutor={onAskTutor}
+          onSolvedOne={onProblemSolved}
+        />
+      ) : (
+        <>
       {/* Strict Per-Chapter Selector */}
       <div className="flex gap-2 overflow-x-auto pb-1">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((ch) => {
@@ -293,7 +324,7 @@ export const QuizzesView: React.FC<QuizzesViewProps> = ({
             {score} / {objectiveQuestions.length}
             <span className="mr-2 text-lg text-sky-400">({pct}%)</span>
           </p>
-          <p className={`text-sm font-bold ${grade.color}`}>{grade.label}</p>
+          <p className={`text-sm font-bold ${scoreGrade.color}`}>{scoreGrade.label}</p>
           {score < objectiveQuestions.length && (
             <div className="pt-2">
               <button
@@ -354,6 +385,19 @@ export const QuizzesView: React.FC<QuizzesViewProps> = ({
                     )}
                   </div>
                   <div className="flex items-center gap-2">
+                    <button
+                      onClick={() =>
+                        onAskTutor(
+                          `ساعدني بفهم هذا السؤال دون إعطائي الجواب النهائي مباشرة: ${q.prompt}`,
+                          `سؤال (${TYPE_LABELS[q.type]}) — الفصل ${q.chapterId}`,
+                          q.prompt
+                        )
+                      }
+                      className="flex items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-200 hover:bg-amber-500/25"
+                    >
+                      <Bot className="h-3 w-3" />
+                      اسأل المساعد
+                    </button>
                     {q.hint && !showFeedback && (
                       <button
                         onClick={() =>
@@ -510,6 +554,8 @@ export const QuizzesView: React.FC<QuizzesViewProps> = ({
               ))}
           </div>
         </section>
+      )}
+        </>
       )}
     </div>
   );

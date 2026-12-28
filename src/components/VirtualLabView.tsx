@@ -1,15 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Bot,
   Box,
   CheckCircle2,
   Hand,
+  Loader2,
   Maximize2,
   Minimize2,
   Pause,
   Play,
   RotateCcw,
   SlidersHorizontal,
+  Square,
+  Volume2,
   ZoomIn,
   ZoomOut,
   Activity,
@@ -17,11 +21,14 @@ import {
   LayoutGrid,
 } from 'lucide-react';
 import { EXPERIMENTS_LIST, ExperimentCardData, SimulationMode } from '../data/experiments';
+import { GRADE6_ACTIVITIES } from '../data/grade6Curriculum';
 import { calculateRcState, calculateTroposphereConditions } from '../engine/physicsEngine';
+import { useVoiceNarration } from '../hooks/useVoiceNarration';
+import { CurriculumGrade } from '../services/storage';
 import { LabSimState, LabWorkbench3D } from './lab3d/LabWorkbench3D';
 import { SchematicView } from './lab3d/SchematicView';
 import { ModularBenchR3F } from './lab3d/r3f/ModularBenchR3F';
-import { BenchPresetId, PlacedInstrument, buildPresetLayout } from './lab3d/r3f/workbenchCatalog';
+import { PlacedInstrument } from './lab3d/r3f/workbenchCatalog';
 
 export type DeviceMode = 'desktop' | 'smartboard' | 'mobile';
 
@@ -29,9 +36,13 @@ interface VirtualLabViewProps {
   activeExperimentId: string;
   onSelectExperiment: (id: string) => void;
   deviceMode: DeviceMode;
+  grade: CurriculumGrade;
   completedIds: string[];
   onMarkComplete: (id: string) => void;
   onOpenExperimentCard: (exp: ExperimentCardData) => void;
+  onAskTutor: (prompt: string, title: string, details: string) => void;
+  onContextChange?: (title: string, details: string) => void;
+  launchSeq?: number;
 }
 
 const INITIAL_SIM_STATE: LabSimState = {
@@ -95,18 +106,34 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
   activeExperimentId,
   onSelectExperiment,
   deviceMode,
+  grade,
   completedIds,
   onMarkComplete,
   onOpenExperimentCard,
+  onAskTutor,
+  onContextChange,
+  launchSeq = 0,
 }) => {
-  const activeExp = useMemo(
-    () => EXPERIMENTS_LIST.find((e) => e.id === activeExperimentId) || EXPERIMENTS_LIST[0],
-    [activeExperimentId]
+  const voice = useVoiceNarration();
+
+  const sourceExperiments = useMemo(
+    () => (grade === 'grade6' ? GRADE6_ACTIVITIES : EXPERIMENTS_LIST),
+    [grade]
   );
 
+  const activeExp = useMemo(
+    () => sourceExperiments.find((e) => e.id === activeExperimentId) || sourceExperiments[0],
+    [sourceExperiments, activeExperimentId]
+  );
+
+  useEffect(() => {
+    if (!sourceExperiments.some((e) => e.id === activeExperimentId)) {
+      onSelectExperiment(sourceExperiments[0].id);
+    }
+  }, [grade, sourceExperiments, activeExperimentId, onSelectExperiment]);
+
   const [viewTab, setViewTab] = useState<'r3f' | '3d' | 'schematic'>('r3f');
-  const [benchPreset, setBenchPreset] = useState<BenchPresetId>('rc_reference');
-  const [placedItems, setPlacedItems] = useState<PlacedInstrument[]>(() => buildPresetLayout('rc_reference'));
+  const [placedItems, setPlacedItems] = useState<PlacedInstrument[]>([]);
   const [simState, setSimState] = useState<LabSimState>(INITIAL_SIM_STATE);
   const [rcHistory, setRcHistory] = useState<{ t: number; v: number }[]>([{ t: 0, v: 0 }]);
   const [dragEnabled, setDragEnabled] = useState(false);
@@ -118,10 +145,12 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
   const vStartRef = useRef<number>(0);
   const tModeRef = useRef<number>(0);
 
-  const handlePresetChange = (nextPreset: BenchPresetId) => {
-    setBenchPreset(nextPreset);
-    setPlacedItems(buildPresetLayout(nextPreset));
-  };
+  // When an experiment is launched from ExperimentsView, jump directly to its 3D simulation
+  useEffect(() => {
+    if (launchSeq > 0) {
+      setViewTab('3d');
+    }
+  }, [launchSeq]);
 
   const isSmart = deviceMode === 'smartboard';
   const isMobile = deviceMode === 'mobile';
@@ -142,8 +171,8 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
   }, [activeExp.chapterId]);
 
   const chapterExperiments = useMemo(
-    () => EXPERIMENTS_LIST.filter((e) => e.chapterId === selectedLabChapter),
-    [selectedLabChapter]
+    () => sourceExperiments.filter((e) => e.chapterId === selectedLabChapter),
+    [sourceExperiments, selectedLabChapter]
   );
 
   // Sync fuse trip when mains current exceeds limit
@@ -394,6 +423,21 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
 
   const isDone = completedIds.includes(activeExp.id);
 
+  // Sync live active experiment context to AI Tutor drawer
+  useEffect(() => {
+    if (!onContextChange) return;
+    if (viewTab === 'r3f') {
+      onContextChange('طاولة المختبر الحرة (3D)', `عدد الأدوات على الطاولة: ${placedItems.length}`);
+    } else {
+      onContextChange(
+        activeExp.title,
+        `${telemetry.mainLabel}: ${telemetry.mainValue} | ${telemetry.sub1Label}: ${telemetry.sub1Value} | ${telemetry.sub2Label}: ${telemetry.sub2Value}`
+      );
+    }
+  }, [onContextChange, viewTab, placedItems.length, activeExp.title, telemetry]);
+
+  const narrationText = `${activeExp.title}. الهدف: ${activeExp.objective}. الأدوات: ${activeExp.tools.join('، ')}. خطوات العمل: ${activeExp.steps.join(' ثم ')}. الاستنتاج العلمي: ${activeExp.conclusion}.`;
+
   // Fullscreen CSS toggle
   const containerClass = fullscreen
     ? 'fixed inset-0 z-50 flex flex-col bg-[#071120] p-3 md:p-5'
@@ -404,16 +448,27 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
       {/* Top Experiment Header Bar (inspired by reference Smartboard layout) */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-500/20 bg-[#0c1b30] px-4 py-3">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-            <span>{activeExp.isVisualReferenceExtra ? 'مختبر إثرائي مستقل' : `الفصل ${activeExp.chapterId}`}</span>
-            <span aria-hidden="true">·</span>
-            <span className={activeExp.isVisualReferenceExtra ? 'text-amber-400' : 'text-sky-400'}>
-              {activeExp.pageLabel}
-            </span>
-          </div>
-          <h1 className={`${isSmart ? 'text-2xl md:text-3xl' : 'text-lg md:text-2xl'} truncate font-extrabold text-white`}>
-            {activeExp.title}
-          </h1>
+          {viewTab === 'r3f' ? (
+            <>
+              <p className="text-xs text-sky-400">52 أداة فيزيائية وأسلاك توصيل</p>
+              <h1 className={`${isSmart ? 'text-2xl md:text-3xl' : 'text-lg md:text-2xl'} truncate font-extrabold text-white`}>
+                طاولة المختبر الحرة
+              </h1>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                <span>{activeExp.isVisualReferenceExtra ? 'مختبر إثرائي مستقل' : `الفصل ${activeExp.chapterId}`}</span>
+                <span aria-hidden="true">·</span>
+                <span className={activeExp.isVisualReferenceExtra ? 'text-amber-400' : 'text-sky-400'}>
+                  {activeExp.pageLabel}
+                </span>
+              </div>
+              <h1 className={`${isSmart ? 'text-2xl md:text-3xl' : 'text-lg md:text-2xl'} truncate font-extrabold text-white`}>
+                {activeExp.title}
+              </h1>
+            </>
+          )}
         </div>
 
         {/* Segmented Control: طاولة التركيب | التجارب 3D | المخطط */}
@@ -448,13 +503,53 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
             </button>
           </div>
 
-          <button
-            onClick={() => setShowStepsDrawer((v) => !v)}
-            className="flex items-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#10243f] px-3 py-2 text-xs md:text-sm font-semibold text-sky-200 hover:bg-[#163156] whitespace-nowrap"
-          >
-            <BookOpen className="h-4 w-4" />
-            الخطوات
-          </button>
+          {viewTab !== 'r3f' && (
+            <>
+              <button
+                onClick={() =>
+                  voice.speakingId === `lab-${activeExp.id}`
+                    ? voice.stop()
+                    : void voice.speakAi(`lab-${activeExp.id}`, narrationText)
+                }
+                disabled={voice.loadingId === `lab-${activeExp.id}`}
+                className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs md:text-sm font-semibold whitespace-nowrap ${
+                  voice.speakingId === `lab-${activeExp.id}`
+                    ? 'border-red-400/50 bg-red-500/20 text-red-200'
+                    : 'border-sky-500/25 bg-[#10243f] text-sky-200 hover:bg-[#163156]'
+                }`}
+                title="شرح صوتي للتجربة"
+              >
+                {voice.loadingId === `lab-${activeExp.id}` ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : voice.speakingId === `lab-${activeExp.id}` ? (
+                  <Square className="h-4 w-4" />
+                ) : (
+                  <Volume2 className="h-4 w-4" />
+                )}
+                شرح صوتي
+              </button>
+              <button
+                onClick={() =>
+                  onAskTutor(
+                    `ساعدني بفهم تجربة «${activeExp.title}» دون إعطائي الاستنتاج النهائي مباشرة.`,
+                    activeExp.title,
+                    `${telemetry.mainLabel}: ${telemetry.mainValue} | ${telemetry.sub1Label}: ${telemetry.sub1Value}`
+                  )
+                }
+                className="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs md:text-sm font-semibold text-amber-200 hover:bg-amber-500/25 whitespace-nowrap"
+              >
+                <Bot className="h-4 w-4" />
+                اسأل المساعد
+              </button>
+              <button
+                onClick={() => setShowStepsDrawer((v) => !v)}
+                className="flex items-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#10243f] px-3 py-2 text-xs md:text-sm font-semibold text-sky-200 hover:bg-[#163156] whitespace-nowrap"
+              >
+                <BookOpen className="h-4 w-4" />
+                الخطوات
+              </button>
+            </>
+          )}
 
           <button
             onClick={() => setFullscreen((v) => !v)}
@@ -466,8 +561,8 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
         </div>
       </div>
 
-      {/* Strictly Separated Chapter + Experiment Selector (Zero Mixing) */}
-      {!fullscreen && (
+      {/* Strictly Separated Chapter + Experiment Selector (only shown in guided 3D & schematic modes) */}
+      {!fullscreen && viewTab !== 'r3f' && (
         <div className="flex flex-col gap-2 rounded-2xl border border-sky-500/15 bg-[#091525] p-2.5">
           <div className="flex gap-1.5 overflow-x-auto pb-0.5">
             {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((ch) => {
@@ -477,7 +572,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                   key={ch}
                   onClick={() => {
                     setSelectedLabChapter(ch);
-                    const first = EXPERIMENTS_LIST.find((e) => e.chapterId === ch);
+                    const first = sourceExperiments.find((e) => e.chapterId === ch);
                     if (first) {
                       onSelectExperiment(first.id);
                       setViewTab('3d');
@@ -493,20 +588,22 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                 </button>
               );
             })}
-            <button
-              onClick={() => {
-                setSelectedLabChapter(0);
-                onSelectExperiment('circuit_rc_visual');
-                setViewTab('3d');
-              }}
-              className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition whitespace-nowrap ${
-                selectedLabChapter === 0
-                  ? 'border-amber-400 bg-amber-500 text-slate-950'
-                  : 'border-amber-500/30 bg-[#0c1b30] text-amber-300 hover:text-amber-200'
-              }`}
-            >
-              إثرائي (RC)
-            </button>
+            {grade === 'grade3' && (
+              <button
+                onClick={() => {
+                  setSelectedLabChapter(0);
+                  onSelectExperiment('circuit_rc_visual');
+                  setViewTab('3d');
+                }}
+                className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition whitespace-nowrap ${
+                  selectedLabChapter === 0
+                    ? 'border-amber-400 bg-amber-500 text-slate-950'
+                    : 'border-amber-500/30 bg-[#0c1b30] text-amber-300 hover:text-amber-200'
+                }`}
+              >
+                إثرائي (RC)
+              </button>
+            )}
           </div>
 
           {chapterExperiments.length > 0 && (
@@ -547,161 +644,211 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
         </div>
       )}
 
-      {/* Main Split Workspace: Telemetry Card + 3D Stage (matching reference photo!) */}
-      <div className={`grid flex-1 gap-4 ${isMobile ? 'grid-cols-1' : 'lg:grid-cols-[290px_1fr]'} min-h-[430px]`}>
-        {/* Telemetry Readout Panel (positioned cleanly beside stage, never obscuring 3D) */}
-        <aside className={`flex flex-col justify-between gap-4 rounded-2xl border border-sky-500/20 bg-[#0c1b30] p-4 ${isMobile ? 'order-2' : 'order-1'}`}>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-amber-400">{telemetry.status}</span>
-              <span className="text-slate-400">
-                {activeExp.isVisualReferenceExtra ? 'مرجع بصري' : `فصل ${activeExp.chapterId}`}
-              </span>
-            </div>
+      {/* Inline Voice Narration Feedback */}
+      {viewTab !== 'r3f' && (voice.error || voice.notice) && (
+        <div
+          className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+            voice.error
+              ? 'border-red-400/40 bg-red-500/15 text-red-200'
+              : 'border-sky-400/35 bg-sky-500/10 text-sky-200'
+          }`}
+        >
+          <span>{voice.error || voice.notice}</span>
+          <button
+            type="button"
+            onClick={() => voice.clearError()}
+            className="rounded-md px-2 py-0.5 text-[11px] font-bold hover:bg-white/10"
+          >
+            إغلاق
+          </button>
+        </div>
+      )}
 
-            <div className="rounded-xl border border-sky-500/20 bg-[#071120] p-4 text-center">
-              <p className="text-xs text-slate-400">{telemetry.mainLabel}</p>
-              <p className={`mt-1 font-mono-num font-bold text-white ${isSmart ? 'text-4xl' : 'text-3xl'}`}>
-                {telemetry.mainValue}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl bg-[#071120] p-3 text-center border border-sky-500/10">
-                <p className="text-[11px] text-slate-400">{telemetry.sub1Label}</p>
-                <p className="mt-0.5 font-mono-num text-sm font-bold text-sky-300">{telemetry.sub1Value}</p>
+      {/* Main Workspace: Full-bleed in free R3F workbench; compact live telemetry in guided 3D/schematic */}
+      {viewTab === 'r3f' ? (
+        <div
+          className={`relative flex flex-col overflow-hidden rounded-2xl border border-sky-500/25 bg-[#071120] ${
+            fullscreen
+              ? 'flex-1'
+              : isMobile
+                ? 'h-[calc(100vh-195px)] min-h-[480px]'
+                : 'min-h-[560px] flex-1'
+          }`}
+        >
+          <ModularBenchR3F
+            items={placedItems}
+            onChangeItems={setPlacedItems}
+            running={simState.isRunning}
+            onToggleRunning={() => setSimState((p) => ({ ...p, isRunning: !p.isRunning }))}
+            onZoomIn={() => setZoomSignal((z) => ({ delta: -1.4, seq: z.seq + 1 }))}
+            onZoomOut={() => setZoomSignal((z) => ({ delta: 1.4, seq: z.seq + 1 }))}
+            onResetCamera={() => setCameraResetSignal((n) => n + 1)}
+            cameraResetSignal={cameraResetSignal}
+            zoomSignal={zoomSignal}
+            isSmartBoard={isSmart}
+          />
+        </div>
+      ) : (
+        <div className={`grid flex-1 gap-3 ${isMobile ? 'grid-cols-1' : 'lg:grid-cols-[260px_1fr]'} min-h-[420px]`}>
+          {/* Telemetry Readout Panel: compact live strip on mobile, clean sidebar on desktop */}
+          <aside className={`flex flex-col justify-between gap-3 rounded-2xl border border-sky-500/20 bg-[#0c1b30] p-3.5 ${isMobile ? 'order-2' : 'order-1'}`}>
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-amber-400">{telemetry.status}</span>
+                <span className="text-slate-400">
+                  {activeExp.isVisualReferenceExtra ? 'مرجع بصري' : `فصل ${activeExp.chapterId}`}
+                </span>
               </div>
-              <div className="rounded-xl bg-[#071120] p-3 text-center border border-sky-500/10">
-                <p className="text-[11px] text-slate-400">{telemetry.sub2Label}</p>
-                <p className="mt-0.5 font-mono-num text-sm font-bold text-amber-300">{telemetry.sub2Value}</p>
+
+              {isMobile ? (
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl border border-sky-500/20 bg-[#071120] p-2.5 text-center">
+                    <p className="text-[10px] text-slate-400 truncate">{telemetry.mainLabel}</p>
+                    <p className="mt-0.5 font-mono-num text-sm font-bold text-white">{telemetry.mainValue}</p>
+                  </div>
+                  <div className="rounded-xl border border-sky-500/10 bg-[#071120] p-2.5 text-center">
+                    <p className="text-[10px] text-slate-400 truncate">{telemetry.sub1Label}</p>
+                    <p className="mt-0.5 font-mono-num text-sm font-bold text-sky-300">{telemetry.sub1Value}</p>
+                  </div>
+                  <div className="rounded-xl border border-sky-500/10 bg-[#071120] p-2.5 text-center">
+                    <p className="text-[10px] text-slate-400 truncate">{telemetry.sub2Label}</p>
+                    <p className="mt-0.5 font-mono-num text-sm font-bold text-amber-300">{telemetry.sub2Value}</p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="rounded-xl border border-sky-500/20 bg-[#071120] p-4 text-center">
+                    <p className="text-xs text-slate-400">{telemetry.mainLabel}</p>
+                    <p className={`mt-1 font-mono-num font-bold text-white ${isSmart ? 'text-4xl' : 'text-3xl'}`}>
+                      {telemetry.mainValue}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-xl bg-[#071120] p-3 text-center border border-sky-500/10">
+                      <p className="text-[11px] text-slate-400">{telemetry.sub1Label}</p>
+                      <p className="mt-0.5 font-mono-num text-sm font-bold text-sky-300">{telemetry.sub1Value}</p>
+                    </div>
+                    <div className="rounded-xl bg-[#071120] p-3 text-center border border-sky-500/10">
+                      <p className="text-[11px] text-slate-400">{telemetry.sub2Label}</p>
+                      <p className="mt-0.5 font-mono-num text-sm font-bold text-amber-300">{telemetry.sub2Value}</p>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-sky-500/15">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setSimState((p) => ({ ...p, isRunning: !p.isRunning }))}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl bg-sky-500 font-bold text-slate-950 hover:bg-sky-400 transition ${isSmart ? 'py-3 text-base' : 'py-2 text-xs md:text-sm'}`}
+                >
+                  {simState.isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                  {simState.isRunning ? 'إيقاف' : 'تشغيل'}
+                </button>
+                <button
+                  onClick={resetExperiment}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#10243f] font-bold text-slate-200 hover:bg-[#163156] transition ${isSmart ? 'py-3 text-base' : 'py-2 text-xs md:text-sm'}`}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  إعادة
+                </button>
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  onClick={() => onMarkComplete(activeExp.id)}
+                  className={`flex flex-1 items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[11px] font-bold transition whitespace-nowrap ${
+                    isDone
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {isDone ? 'منجزة ✓' : 'إتمام'}
+                </button>
+
+                <button
+                  onClick={() => onOpenExperimentCard(activeExp)}
+                  className="flex items-center justify-center rounded-xl border border-sky-500/20 bg-[#10243f] px-3 py-2 text-[11px] font-bold text-slate-200 hover:text-sky-300 transition whitespace-nowrap"
+                >
+                  البطاقة ←
+                </button>
               </div>
             </div>
+          </aside>
 
-            {activeExp.simplificationNote && (
-              <p className="rounded-lg bg-sky-500/10 p-2.5 text-[11px] leading-relaxed text-sky-200">
-                <strong>تبسيط المحاكاة:</strong> {activeExp.simplificationNote}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2 pt-2 border-t border-sky-500/15">
-            <div className="grid grid-cols-2 gap-2">
+          {/* Interactive 3D Viewport Stage */}
+          <div className={`relative flex flex-col overflow-hidden rounded-2xl border border-sky-500/25 bg-[#071120] ${isMobile ? 'order-1 h-[360px]' : 'order-2 min-h-[430px]'} ${fullscreen ? 'flex-1' : ''}`}>
+            {/* Floating Experiment Name Badge beside the 3D scene */}
+            <div className="pointer-events-none absolute top-3 right-3 z-10 max-w-[60%] rounded-xl border border-sky-400/40 bg-[#071120]/90 px-3 py-1.5 shadow-lg">
+              <p className="truncate text-xs font-extrabold text-sky-200">{activeExp.title}</p>
+              <p className="truncate text-[10px] text-slate-400">{activeExp.pageLabel}</p>
+            </div>
+            {/* Floating Minimal Camera Toolbar */}
+            <div className="pointer-events-auto absolute top-3 left-3 z-10 flex items-center gap-1.5 rounded-xl bg-[#071120]/90 p-1 border border-sky-500/25">
               <button
-                onClick={() => setSimState((p) => ({ ...p, isRunning: !p.isRunning }))}
-                className={`flex items-center justify-center gap-1.5 rounded-xl bg-sky-500 font-bold text-slate-950 hover:bg-sky-400 transition ${isSmart ? 'py-3 text-base' : 'py-2.5 text-sm'}`}
+                onClick={() => setZoomSignal((z) => ({ delta: -1.4, seq: z.seq + 1 }))}
+                className="rounded-lg p-1.5 text-slate-200 hover:bg-sky-500/20 hover:text-white"
+                title="تقريب"
               >
-                {simState.isRunning ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                {simState.isRunning ? 'إيقاف' : 'تشغيل'}
+                <ZoomIn className="h-4 w-4" />
               </button>
               <button
-                onClick={resetExperiment}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#10243f] font-bold text-slate-200 hover:bg-[#163156] transition ${isSmart ? 'py-3 text-base' : 'py-2.5 text-sm'}`}
+                onClick={() => setZoomSignal((z) => ({ delta: 1.4, seq: z.seq + 1 }))}
+                className="rounded-lg p-1.5 text-slate-200 hover:bg-sky-500/20 hover:text-white"
+                title="إبعاد"
               >
-                <RotateCcw className="h-4 w-4" />
-                إعادة
+                <ZoomOut className="h-4 w-4" />
               </button>
+              <button
+                onClick={() => setCameraResetSignal((n) => n + 1)}
+                className="rounded-lg px-2 py-1 text-xs font-bold text-slate-200 hover:bg-sky-500/20"
+                title="إعادة زاوية الكاميرا"
+              >
+                توسيط
+              </button>
+              {activeExp.simMode === 'circuit_rc_visual' && (
+                <button
+                  onClick={() => setDragEnabled((v) => !v)}
+                  className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition ${
+                    dragEnabled ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-sky-500/20'
+                  }`}
+                  title="تفعيل سحب الأجهزة فوق الطاولة"
+                >
+                  <Hand className="h-3.5 w-3.5" />
+                  {dragEnabled ? 'سحب الأجهزة' : 'تدوير'}
+                </button>
+              )}
             </div>
 
-            <button
-              onClick={() => onMarkComplete(activeExp.id)}
-              className={`flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                isDone
-                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                  : 'border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-              }`}
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              {isDone ? 'تم إنجاز التجربة ✓' : 'تسجيل التجربة كمنجزة'}
-            </button>
+            <div className="h-full w-full flex-1">
+              {viewTab === '3d' ? (
+                <LabWorkbench3D
+                  simMode={activeExp.simMode}
+                  simState={simState}
+                  cameraResetSignal={cameraResetSignal}
+                  zoomSignal={zoomSignal}
+                  dragEnabled={dragEnabled}
+                  isSmartBoard={isSmart}
+                />
+              ) : (
+                <SchematicView simMode={activeExp.simMode} simState={simState} rcHistory={rcHistory} />
+              )}
+            </div>
 
-            <button
-              onClick={() => onOpenExperimentCard(activeExp)}
-              className="w-full rounded-xl py-1.5 text-xs text-slate-400 hover:text-sky-300 transition"
-            >
-              فتح البطاقة الكاملة للتجربة ←
-            </button>
-          </div>
-        </aside>
-
-        {/* Interactive 3D Viewport Stage */}
-        <div className={`relative flex flex-col overflow-hidden rounded-2xl border border-sky-500/25 bg-[#071120] ${isMobile ? 'order-1 h-[360px]' : 'order-2 min-h-[430px]'} ${fullscreen ? 'flex-1' : ''}`}>
-          {/* Floating Minimal Camera Toolbar */}
-          <div className="pointer-events-auto absolute top-3 left-3 z-10 flex items-center gap-1.5 rounded-xl bg-[#071120]/90 p-1 border border-sky-500/25">
-            <button
-              onClick={() => setZoomSignal((z) => ({ delta: -1.4, seq: z.seq + 1 }))}
-              className="rounded-lg p-1.5 text-slate-200 hover:bg-sky-500/20 hover:text-white"
-              title="تقريب"
-            >
-              <ZoomIn className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => setZoomSignal((z) => ({ delta: 1.4, seq: z.seq + 1 }))}
-              className="rounded-lg p-1.5 text-slate-200 hover:bg-sky-500/20 hover:text-white"
-              title="إبعاد"
-            >
-              <ZoomOut className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => setCameraResetSignal((n) => n + 1)}
-              className="rounded-lg px-2 py-1 text-xs font-bold text-slate-200 hover:bg-sky-500/20"
-              title="إعادة زاوية الكاميرا"
-            >
-              توسيط
-            </button>
-            {activeExp.simMode === 'circuit_rc_visual' && (
-              <button
-                onClick={() => setDragEnabled((v) => !v)}
-                className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition ${
-                  dragEnabled ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-sky-500/20'
-                }`}
-                title="تفعيل سحب الأجهزة فوق الطاولة"
-              >
-                <Hand className="h-3.5 w-3.5" />
-                {dragEnabled ? 'سحب الأجهزة' : 'تدوير'}
-              </button>
-            )}
-          </div>
-
-          {/* 3D Scene (R3F Modular Workbench / Guided 13-Lab Engine) or 2D Schematic */}
-          <div className="h-full w-full flex-1">
-            {viewTab === 'r3f' ? (
-              <ModularBenchR3F
-                items={placedItems}
-                onChangeItems={setPlacedItems}
-                preset={benchPreset}
-                onChangePreset={handlePresetChange}
-                running={simState.isRunning}
-                cameraResetSignal={cameraResetSignal}
-                zoomSignal={zoomSignal}
-                isSmartBoard={isSmart}
-              />
-            ) : viewTab === '3d' ? (
-              <LabWorkbench3D
-                simMode={activeExp.simMode}
-                simState={simState}
-                cameraResetSignal={cameraResetSignal}
-                zoomSignal={zoomSignal}
-                dragEnabled={dragEnabled}
-                isSmartBoard={isSmart}
-              />
-            ) : (
-              <SchematicView simMode={activeExp.simMode} simState={simState} rcHistory={rcHistory} />
-            )}
-          </div>
-
-          {/* Subtle touch gesture cue */}
-          {viewTab !== 'r3f' && (
             <div className="pointer-events-none absolute bottom-2 right-3 text-[11px] text-slate-400/90">
               {isMobile
                 ? 'اسحب للتدوير · قرّب بإصبعين للتكبير'
                 : 'اسحب لتدوير المشهد · عجلة الفأرة للتقريب · Space تشغيل/إيقاف'}
             </div>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Collapsible Steps Drawer (Smart Board & Students) */}
-      {showStepsDrawer && (
+      {/* Collapsible Steps Drawer (only in guided 3D & schematic modes) */}
+      {showStepsDrawer && viewTab !== 'r3f' && (
         <div className="rounded-2xl border border-sky-500/25 bg-[#0c1b30] p-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div>
@@ -721,7 +868,8 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
         </div>
       )}
 
-      {/* Bottom Interactive Controls Deck (إعدادات الدارة — matching reference photo!) */}
+      {/* Bottom Interactive Controls Deck (only shown when controls actually affect the active view) */}
+      {viewTab !== 'r3f' && (
       <section className="rounded-2xl border border-sky-500/20 bg-[#0c1b30] p-4">
         <div className="mb-3 flex items-center gap-2 text-xs font-bold text-slate-300">
           <SlidersHorizontal className="h-4 w-4 text-sky-400" />
@@ -969,9 +1117,13 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
               ))}
               <button
                 onClick={() => setSimState((p) => ({ ...p, switchClosed: !p.switchClosed }))}
-                className={`rounded-xl px-4 py-2 text-xs font-bold ${simState.switchClosed ? 'bg-emerald-500 text-slate-950' : 'bg-[#10243f] text-slate-200'}`}
+                className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                  simState.switchClosed
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'border border-red-400/50 bg-red-500/25 text-red-200'
+                }`}
               >
-                المفتاح: {simState.switchClosed ? 'مغلق' : 'مفتوح'}
+                {simState.switchClosed ? 'المفتاح شغّال (التيار ينساب)' : 'المفتاح مطفأ (0 A — لا ينساب تيار)'}
               </button>
               <button
                 onClick={() => setSimState((p) => ({ ...p, wrongAmmeterParallel: !p.wrongAmmeterParallel }))}
@@ -1159,6 +1311,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
           </div>
         )}
       </section>
+      )}
     </div>
   );
 };
