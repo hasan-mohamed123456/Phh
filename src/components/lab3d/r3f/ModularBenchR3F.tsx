@@ -968,17 +968,19 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return INSTRUMENT_CATALOG.filter((item) => {
-      if (categoryFilter !== 'all' && categoryFilter !== 'wires' && item.category !== categoryFilter) {
-        return false;
+      if (q) {
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.shortLabel.toLowerCase().includes(q) ||
+          item.categoryLabel.toLowerCase().includes(q) ||
+          item.chapterRef.toLowerCase().includes(q)
+        );
       }
       if (categoryFilter === 'wires') return false;
-      if (!q) return true;
-      return (
-        item.name.toLowerCase().includes(q) ||
-        item.shortLabel.toLowerCase().includes(q) ||
-        item.categoryLabel.toLowerCase().includes(q) ||
-        item.chapterRef.toLowerCase().includes(q)
-      );
+      if (categoryFilter !== 'all' && item.category !== categoryFilter) {
+        return false;
+      }
+      return true;
     });
   }, [categoryFilter, searchQuery]);
 
@@ -1131,7 +1133,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#060f1f]">
       {/* Slim Top Toolbar (NO preset buttons — only clean Clear Table + tools) */}
-      <div className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-[#091525]/95 px-2.5 py-2">
+      <div className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-[#091525]/95 px-2.5 py-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -1253,21 +1255,21 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         </div>
       </div>
 
-      {/* Slim Compact Inspector Strip (replaces tall floating card that covered the 3D scene on mobile!) */}
+      {/* Ultra-compact single-row Inspector Strip (never wraps or pushes the bottom tray off-screen on mobile!) */}
       {selectedItem && selectedSpec && (
-        <div className="z-20 flex flex-wrap items-center gap-2 border-b border-sky-400/30 bg-[#0b1e38]/95 px-3 py-1.5 text-xs">
-          <div className="flex min-w-0 items-center gap-1.5">
+        <div className="z-20 flex shrink-0 items-center gap-2 overflow-x-auto border-b border-sky-400/30 bg-[#0b1e38]/95 px-2.5 py-1.5 text-xs">
+          <div className="flex shrink-0 items-center gap-1.5">
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: selectedSpec.accent }}
             />
-            <span className="truncate font-extrabold text-white">{selectedSpec.shortLabel}</span>
-            <span className="text-[10px] text-sky-300">
+            <span className="font-extrabold text-white whitespace-nowrap">{selectedSpec.shortLabel}</span>
+            <span className="text-[10px] text-sky-300 whitespace-nowrap">
               {BENCH_SLOTS[selectedItem.slotIndex]?.label}
             </span>
           </div>
 
-          <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+          <div className="flex shrink-0 flex-1 items-center justify-end gap-1.5">
             {selectedItem.kind === 'switch_3way' ? (
               <div className="flex items-center gap-1">
                 {(
@@ -1354,7 +1356,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       )}
 
       {/* Main R3F 3D Canvas */}
-      <div className="relative min-h-[260px] flex-1">
+      <div className="relative min-h-[190px] flex-1">
         <Canvas
           shadows={!isSoftwareGl}
           dpr={isSoftwareGl ? 1 : [1, 1.75]}
@@ -1484,50 +1486,59 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         )}
       </div>
 
-      {/* Expanded 52-Tool Instrument & Wire Tray */}
-      <div className="z-20 border-t border-sky-500/25 bg-[#091525]/98">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5">
-          <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-            <button
-              type="button"
-              onClick={() => setTrayOpen((v) => !v)}
-              className="shrink-0 rounded-lg bg-[#10243f] px-2.5 py-1 text-[11px] font-bold text-sky-300 hover:text-white whitespace-nowrap"
-            >
-              {trayOpen ? 'إخفاء الأدوات ▾' : `الأدوات (${INSTRUMENT_CATALOG.length}) ▴`}
-            </button>
-            {trayOpen &&
-              CATEGORY_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setCategoryFilter(tab.id)}
-                  className={`shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold transition whitespace-nowrap ${
-                    categoryFilter === tab.id
-                      ? 'bg-sky-500 text-slate-950'
-                      : 'bg-[#0c1b30] text-slate-300 hover:text-white'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-          </div>
+      {/* Expanded 52-Tool Instrument & Wire Tray (strictly shrink-0 so cards never disappear on mobile!) */}
+      <div className="z-20 shrink-0 border-t border-sky-500/25 bg-[#091525]/98">
+        <div className="flex items-center gap-1.5 overflow-x-auto px-2 py-1.5">
+          <button
+            type="button"
+            onClick={() => setTrayOpen((v) => !v)}
+            className="shrink-0 rounded-lg bg-[#10243f] px-2.5 py-1 text-[11px] font-bold text-sky-300 hover:text-white whitespace-nowrap"
+          >
+            {trayOpen ? 'إخفاء ▾' : `الأدوات (${INSTRUMENT_CATALOG.length}) ▴`}
+          </button>
 
           {trayOpen && categoryFilter !== 'wires' && (
-            <div className="relative flex items-center">
-              <Search className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-400" />
+            <div className="relative flex shrink-0 items-center">
+              <Search className="pointer-events-none absolute right-2 h-3 w-3 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="بحث عن أداة..."
-                className="w-36 rounded-lg border border-sky-500/20 bg-[#071120] py-1 pr-7 pl-2 text-[11px] text-white placeholder-slate-400 outline-none focus:border-sky-400 sm:w-44"
+                placeholder="بحث..."
+                className="w-24 rounded-lg border border-sky-500/25 bg-[#071120] py-1 pr-6 pl-5 text-[11px] text-white placeholder-slate-400 outline-none focus:border-sky-400 sm:w-36"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute left-1.5 rounded p-0.5 text-slate-400 hover:text-white"
+                  title="مسح البحث"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
             </div>
           )}
+
+          {trayOpen &&
+            CATEGORY_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setCategoryFilter(tab.id)}
+                className={`shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold transition whitespace-nowrap ${
+                  categoryFilter === tab.id
+                    ? 'bg-sky-500 text-slate-950'
+                    : 'bg-[#0c1b30] text-slate-300 hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
         </div>
 
         {trayOpen && (
-          <div className="flex gap-2 overflow-x-auto px-2.5 pb-2.5">
+          <div className="flex min-h-[60px] shrink-0 gap-2 overflow-x-auto px-2.5 pb-2.5 pt-0.5">
             {categoryFilter === 'wires' ? (
               <div className="flex flex-wrap items-center gap-2 py-1">
                 {WIRE_COLORS.map((wc, idx) => {

@@ -2,11 +2,63 @@ import 'dotenv/config';
 import express, { Request, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
+import { spawn } from 'child_process';
 import { GoogleGenAI } from '@google/genai';
 
 const PORT = Number(process.env.PORT) || 3000;
 const app = express();
 app.use(express.json({ limit: '64kb' }));
+
+// Allow installed APK (Capacitor) & EXE (Tauri) origins to call the API cleanly
+app.use('/api', (req: Request, res: Response, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') {
+    res.sendStatus(204);
+    return;
+  }
+  next();
+});
+
+const ttsCache = new Map<string, { audioBase64: string; mimeType: string }>();
+
+function compressWavToMp3(wavBuffer: Buffer): Promise<Buffer | null> {
+  return new Promise((resolve) => {
+    try {
+      const ff = spawn('ffmpeg', [
+        '-loglevel', 'error',
+        '-i', 'pipe:0',
+        '-ac', '1',
+        '-ar', '24000',
+        '-b:a', '48k',
+        '-f', 'mp3',
+        'pipe:1',
+      ]);
+      const chunks: Buffer[] = [];
+      let settled = false;
+      const done = (val: Buffer | null) => {
+        if (!settled) {
+          settled = true;
+          resolve(val);
+        }
+      };
+      ff.stdout.on('data', (d: Buffer) => chunks.push(d));
+      ff.on('error', () => done(null));
+      ff.on('close', (code) => {
+        if (code === 0 && chunks.length > 0) {
+          done(Buffer.concat(chunks));
+        } else {
+          done(null);
+        }
+      });
+      ff.stdin.on('error', () => done(null));
+      ff.stdin.end(wavBuffer);
+    } catch {
+      resolve(null);
+    }
+  });
+}
 
 function getApiKey(): string {
   return process.env.GEMINI_API_KEY?.trim() || '';
@@ -202,17 +254,22 @@ app.post('/api/quiz/generate', async (req: Request, res: Response) => {
   }
 });
 
-// 3. Arabic Voice Narration via Gemini 3.8 Flash-Lite TTS (v1beta audioAi)
+// 3. Arabic Voice Narration via Gemini 3.8 Flash-Lite TTS (compressed MP3 + cached)
 app.post('/api/tts', async (req: Request, res: Response) => {
   if (!getApiKey()) {
     return res.status(503).json({
-      error: 'الشرح الصوتي بالذكاء الاصطناعي غير متاح حالياً لأن GEMINI_API_KEY غير مضبوط. يمكنك استخدام زر القراءة السريعة دون إنترنت.',
+      error: 'الشرح الصوتي السحابي غير متاح حالياً.',
     });
   }
 
-  const text = clampStr(req.body?.text, 1400);
+  const text = clampStr(req.body?.text, 700);
   if (!text) {
     return res.status(400).json({ error: 'لا يوجد نص لتحويله إلى صوت.' });
+  }
+
+  const cached = ttsCache.get(text);
+  if (cached) {
+    return res.json(cached);
   }
 
   try {
@@ -247,12 +304,26 @@ app.post('/api/tts', async (req: Request, res: Response) => {
       return res.status(502).json({ error: 'لم يرجع خادم الصوت ملفاً صوتياً هذه المرة.' });
     }
 
-    return res.json({
-      audioBase64: audio.data,
-      mimeType: audio.mime_type || 'audio/wav',
-    });
+    let finalBase64 = audio.data;
+    let finalMime = audio.mime_type || 'audio/wav';
+    if (/wav|pcm/i.test(finalMime)) {
+      const mp3Buf = await compressWavToMp3(Buffer.from(audio.data, 'base64'));
+      if (mp3Buf && mp3Buf.length > 500) {
+        finalBase64 = mp3Buf.toString('base64');
+        finalMime = 'audio/mpeg';
+      }
+    }
+
+    const payload = { audioBase64: finalBase64, mimeType: finalMime };
+    if (ttsCache.size > 40) {
+      const oldest = ttsCache.keys().next().value;
+      if (oldest) ttsCache.delete(oldest);
+    }
+    ttsCache.set(text, payload);
+
+    return res.json(payload);
   } catch (err) {
-    return handleGeminiError(err, res, 'تعذّر توليد الشرح الصوتي بالذكاء الاصطناعي.');
+    return handleGeminiError(err, res, 'تعذّر توليد الشرح الصوتي السحابي.');
   }
 });
 

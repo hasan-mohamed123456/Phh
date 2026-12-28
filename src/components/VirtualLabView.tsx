@@ -436,7 +436,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
     }
   }, [onContextChange, viewTab, placedItems.length, activeExp.title, telemetry]);
 
-  const narrationText = `${activeExp.title}. الهدف: ${activeExp.objective}. الأدوات: ${activeExp.tools.join('، ')}. خطوات العمل: ${activeExp.steps.join(' ثم ')}. الاستنتاج العلمي: ${activeExp.conclusion}.`;
+  const narrationText = `${activeExp.title}. الهدف: ${activeExp.objective}. الاستنتاج العلمي: ${activeExp.conclusion}.`;
 
   // Fullscreen CSS toggle
   const containerClass = fullscreen
@@ -671,7 +671,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
             fullscreen
               ? 'flex-1'
               : isMobile
-                ? 'h-[calc(100vh-195px)] min-h-[480px]'
+                ? 'h-[calc(100dvh-180px)] min-h-[520px]'
                 : 'min-h-[560px] flex-1'
           }`}
         >
@@ -781,46 +781,47 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
 
           {/* Interactive 3D Viewport Stage */}
           <div className={`relative flex flex-col overflow-hidden rounded-2xl border border-sky-500/25 bg-[#071120] ${isMobile ? 'order-1 h-[360px]' : 'order-2 min-h-[430px]'} ${fullscreen ? 'flex-1' : ''}`}>
-            {/* Floating Experiment Name Badge beside the 3D scene */}
-            <div className="pointer-events-none absolute top-3 right-3 z-10 max-w-[60%] rounded-xl border border-sky-400/40 bg-[#071120]/90 px-3 py-1.5 shadow-lg">
-              <p className="truncate text-xs font-extrabold text-sky-200">{activeExp.title}</p>
-              <p className="truncate text-[10px] text-slate-400">{activeExp.pageLabel}</p>
-            </div>
-            {/* Floating Minimal Camera Toolbar */}
-            <div className="pointer-events-auto absolute top-3 left-3 z-10 flex items-center gap-1.5 rounded-xl bg-[#071120]/90 p-1 border border-sky-500/25">
-              <button
-                onClick={() => setZoomSignal((z) => ({ delta: -1.4, seq: z.seq + 1 }))}
-                className="rounded-lg p-1.5 text-slate-200 hover:bg-sky-500/20 hover:text-white"
-                title="تقريب"
-              >
-                <ZoomIn className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setZoomSignal((z) => ({ delta: 1.4, seq: z.seq + 1 }))}
-                className="rounded-lg p-1.5 text-slate-200 hover:bg-sky-500/20 hover:text-white"
-                title="إبعاد"
-              >
-                <ZoomOut className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setCameraResetSignal((n) => n + 1)}
-                className="rounded-lg px-2 py-1 text-xs font-bold text-slate-200 hover:bg-sky-500/20"
-                title="إعادة زاوية الكاميرا"
-              >
-                توسيط
-              </button>
-              {activeExp.simMode === 'circuit_rc_visual' && (
+            {/* Non-overlapping top overlay row: Experiment title badge + camera toolbar */}
+            <div className="pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1 rounded-xl border border-sky-400/40 bg-[#071120]/90 px-2.5 py-1.5 shadow-lg">
+                <p className="truncate text-[11px] font-extrabold text-sky-200 sm:text-xs">{activeExp.title}</p>
+                <p className="truncate text-[10px] text-slate-400">{activeExp.pageLabel}</p>
+              </div>
+              <div className="pointer-events-auto flex shrink-0 items-center gap-1 rounded-xl border border-sky-500/25 bg-[#071120]/90 p-1">
                 <button
-                  onClick={() => setDragEnabled((v) => !v)}
-                  className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition ${
-                    dragEnabled ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-sky-500/20'
-                  }`}
-                  title="تفعيل سحب الأجهزة فوق الطاولة"
+                  onClick={() => setZoomSignal((z) => ({ delta: -1.4, seq: z.seq + 1 }))}
+                  className="rounded-lg p-1.5 text-slate-200 hover:bg-sky-500/20 hover:text-white"
+                  title="تقريب"
                 >
-                  <Hand className="h-3.5 w-3.5" />
-                  {dragEnabled ? 'سحب الأجهزة' : 'تدوير'}
+                  <ZoomIn className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </button>
-              )}
+                <button
+                  onClick={() => setZoomSignal((z) => ({ delta: 1.4, seq: z.seq + 1 }))}
+                  className="rounded-lg p-1.5 text-slate-200 hover:bg-sky-500/20 hover:text-white"
+                  title="إبعاد"
+                >
+                  <ZoomOut className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                </button>
+                <button
+                  onClick={() => setCameraResetSignal((n) => n + 1)}
+                  className="rounded-lg px-1.5 py-1 text-[11px] font-bold text-slate-200 hover:bg-sky-500/20 sm:px-2 sm:text-xs"
+                  title="إعادة زاوية الكاميرا"
+                >
+                  توسيط
+                </button>
+                {activeExp.simMode === 'circuit_rc_visual' && (
+                  <button
+                    onClick={() => setDragEnabled((v) => !v)}
+                    className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition sm:text-xs ${
+                      dragEnabled ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-sky-500/20'
+                    }`}
+                    title="تفعيل سحب الأجهزة فوق الطاولة"
+                  >
+                    <Hand className="h-3.5 w-3.5" />
+                    {dragEnabled ? 'سحب' : 'تدوير'}
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="h-full w-full flex-1">
