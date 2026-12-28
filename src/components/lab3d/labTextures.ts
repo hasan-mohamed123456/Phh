@@ -60,7 +60,7 @@ export function createLabMatTexture(): THREE.CanvasTexture {
   // Corner ticks
   ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
   ctx.font = 'bold 20px monospace';
-  ctx.fillText('PHYSICS LAB 3', 36, size - 34);
+  ctx.fillText('PHYSICS LAB', 36, size - 34);
   ctx.fillText('CM GRID', size - 135, size - 34);
 
   const tex = new THREE.CanvasTexture(canvas);

@@ -50,6 +50,15 @@ jobs:
         run: |
           rm -rf android
           npx cap add android
+          mkdir -p assets
+          cp public/icon-512.png assets/icon-only.png
+          cp public/icon-512.png assets/icon-foreground.png
+          cp public/icon-512.png assets/icon-background.png
+          npx --yes @capacitor/assets@3 generate --android \
+            --iconBackgroundColor '#071120' \
+            --iconBackgroundColorDark '#071120' \
+            --splashBackgroundColor '#071120' \
+            --splashBackgroundColorDark '#071120' || echo "Skipping @capacitor/assets fallback"
           npx cap sync android
 
       - name: Build Android Debug APK
@@ -80,16 +89,16 @@ jobs:
       - name: Collect APK artifacts
         run: |
           mkdir -p release-artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk release-artifacts/PHYSICS-LAB-3-android-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-artifacts/PHYSICS-LAB-android-debug.apk
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk release-artifacts/PHYSICS-LAB-3-android-release.apk
+            cp android/app/build/outputs/apk/release/app-release.apk release-artifacts/PHYSICS-LAB-android-release.apk
           fi
           ls -lh release-artifacts/
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PHYSICS-LAB-3-Android-APK
+          name: PHYSICS-LAB-Android-APK
           path: release-artifacts/*.apk
           if-no-files-found: error
           retention-days: 90
@@ -127,7 +136,9 @@ jobs:
 
       - name: Ensure Tauri icons exist
         run: |
-          if [ ! -f src-tauri/icons/icon.ico ]; then
+          if [ -f public/icon-512.png ]; then
+            npx tauri icon public/icon-512.png
+          elif [ ! -f src-tauri/icons/icon.ico ]; then
             npx tauri icon public/icon.svg
           else
             echo "Using committed icons in src-tauri/icons/"
@@ -139,9 +150,9 @@ jobs:
       - name: Collect EXE artifacts
         run: |
           mkdir -p release-artifacts
-          find src-tauri/target/release/bundle/nsis -maxdepth 1 -name '*.exe' -exec cp {} release-artifacts/PHYSICS-LAB-3-windows-setup.exe \;
-          if [ -f src-tauri/target/release/physics-lab-3.exe ]; then
-            cp src-tauri/target/release/physics-lab-3.exe release-artifacts/PHYSICS-LAB-3-windows-portable.exe
+          find src-tauri/target/release/bundle/nsis -maxdepth 1 -name '*.exe' -exec cp {} release-artifacts/PHYSICS-LAB-windows-setup.exe \;
+          if [ -f src-tauri/target/release/physics-lab.exe ]; then
+            cp src-tauri/target/release/physics-lab.exe release-artifacts/PHYSICS-LAB-windows-portable.exe
           fi
           ls -lh release-artifacts/
           test "$(ls -A release-artifacts/*.exe 2>/dev/null | wc -l)" -gt 0
@@ -149,7 +160,7 @@ jobs:
       - name: Upload Windows EXE artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PHYSICS-LAB-3-Windows-EXE
+          name: PHYSICS-LAB-Windows-EXE
           path: release-artifacts/*.exe
           if-no-files-found: error
           retention-days: 90

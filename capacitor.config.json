@@ -1,6 +1,6 @@
 {
-  "appId": "iq.edu.physicslab3",
-  "appName": "PHYSICS LAB 3",
+  "appId": "iq.edu.physicslab",
+  "appName": "PHYSICS LAB",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

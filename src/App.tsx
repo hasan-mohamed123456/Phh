@@ -179,10 +179,10 @@ export default function App() {
             onClick={() => setActiveTab('lab')}
             className="flex shrink-0 items-center gap-2.5 text-right whitespace-nowrap"
           >
-            <img src="/icon.svg" alt="PHYSICS LAB 3" className="h-8 w-8 rounded-lg" />
+            <img src="/icon-192.png" alt="PHYSICS LAB" className="h-8 w-8 rounded-lg shadow-sm" />
             <div>
               <p className="font-mono-num text-sm font-extrabold tracking-wide text-white leading-none">
-                PHYSICS LAB 3
+                PHYSICS LAB
               </p>
               <p className={`text-[10px] font-semibold ${grade === 'grade6' ? 'text-amber-400' : 'text-sky-400'}`}>
                 {grade === 'grade6' ? 'فيزياء السادس العلمي' : 'فيزياء الثالث المتوسط'}

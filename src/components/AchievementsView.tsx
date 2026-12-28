@@ -35,7 +35,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `physics-lab-3-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `physics-lab-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
       setNotice({ type: 'ok', text: 'تم تصدير ملف النسخة الاحتياطية بنجاح لنقله بين الأجهزة.' });

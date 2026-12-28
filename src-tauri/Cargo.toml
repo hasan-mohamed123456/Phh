@@ -1,12 +1,12 @@
 [package]
-name = "physics-lab-3"
+name = "physics-lab"
 version = "1.0.0"
-description = "PHYSICS LAB 3 - Interactive 3D Physics Lab"
-authors = ["PHYSICS LAB 3"]
+description = "PHYSICS LAB - Interactive 3D Physics Lab"
+authors = ["PHYSICS LAB"]
 edition = "2021"
 
 [lib]
-name = "physics_lab_3_lib"
+name = "physics_lab_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

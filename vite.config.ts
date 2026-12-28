@@ -12,12 +12,12 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg'],
+        includeAssets: ['favicon.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
-          name: 'PHYSICS LAB 3 — المختبر التفاعلي',
-          short_name: 'PhysicsLab3',
-          description: 'مختبر الفيزياء التفاعلي ثلاثي الأبعاد لطلاب الثالث المتوسط في العراق.',
+          name: 'PHYSICS LAB — المختبر التفاعلي',
+          short_name: 'PHYSICS LAB',
+          description: 'مختبر الفيزياء التفاعلي ثلاثي الأبعاد لطلاب الثالث المتوسط والسادس العلمي في العراق.',
           theme_color: '#071120',
           background_color: '#071120',
           display: 'standalone',
@@ -27,16 +27,16 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/icon.svg',
+              src: '/icon-192.png',
               sizes: '192x192',
-              type: 'image/svg+xml',
+              type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/icon.svg',
+              src: '/icon-512.png',
               sizes: '512x512',
-              type: 'image/svg+xml',
-              purpose: 'any',
+              type: 'image/png',
+              purpose: 'any maskable',
             },
           ],
         },
