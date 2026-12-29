@@ -1675,7 +1675,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
   }
 
   return (
-    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#060f1f]">
+    <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-[#060f1f]">
       {/* Slim Top Toolbar (NO preset buttons — only clean Clear Table + tools) */}
       <div className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-[#091525]/95 px-2.5 py-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -2024,7 +2024,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       )}
 
       {/* Main R3F 3D Canvas */}
-      <div className="relative min-h-[190px] flex-1">
+      <div className="relative min-h-[340px] flex-1 md:min-h-[420px]">
         <Canvas
           shadows={!isSoftwareGl}
           dpr={isSoftwareGl ? 1 : [1, 1.75]}

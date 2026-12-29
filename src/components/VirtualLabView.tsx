@@ -775,10 +775,10 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
         <div
           className={`relative flex flex-col overflow-hidden rounded-2xl border border-sky-500/25 bg-[#071120] ${
             fullscreen
-              ? 'flex-1'
+              ? 'flex-1 min-h-[520px]'
               : isMobile
                 ? 'h-[calc(100dvh-180px)] min-h-[520px]'
-                : 'min-h-[560px] flex-1'
+                : 'h-[calc(100dvh-200px)] min-h-[580px]'
           }`}
         >
           <ModularBenchR3F
