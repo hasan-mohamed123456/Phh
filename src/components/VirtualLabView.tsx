@@ -562,7 +562,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
 
   // Fullscreen CSS toggle
   const containerClass = fullscreen
-    ? 'fixed inset-0 z-50 flex flex-col bg-[#071120] p-3 md:p-5'
+    ? 'fixed inset-0 z-50 flex flex-col bg-[#071120] p-3 md:p-5 overflow-y-auto'
     : 'flex flex-col gap-4 animate-lab-enter';
 
   return (
@@ -1421,6 +1421,77 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* Grade 6 Eddy Currents Controls */}
+        {activeExp.simMode === 'g6_eddy_currents' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex gap-2">
+              <button onClick={() => setSimState((p) => ({ ...p, eddyPlateType: 'solid' }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.eddyPlateType === 'solid' ? 'bg-sky-500 text-slate-950' : 'bg-[#10243f] text-slate-200'}`}>صفيحة كاملة (عزم كبح)</button>
+              <button onClick={() => setSimState((p) => ({ ...p, eddyPlateType: 'slotted' }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.eddyPlateType === 'slotted' ? 'bg-emerald-500 text-slate-950' : 'bg-[#10243f] text-slate-200'}`}>صفيحة مشطية (مقطّعة)</button>
+            </div>
+            <label className="block space-y-1">
+              <div className="flex justify-between text-xs"><span>قوة المغناطيس</span><span className="font-mono-num text-sky-400">{simState.magnetStrength.toFixed(1)}×</span></div>
+              <input type="range" min={5} max={18} value={simState.magnetStrength * 10} onChange={(e) => setSimState((p) => ({ ...p, magnetStrength: Number(e.target.value) / 10 }))} className="lab-slider w-full" />
+            </label>
+          </div>
+        )}
+
+        {/* Grade 6 Self Induction Controls */}
+        {activeExp.simMode === 'g6_self_induction' && (
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => setSimState((p) => ({ ...p, switchClosed: !p.switchClosed }))}
+              className={`rounded-xl px-5 py-2.5 text-xs font-bold transition ${
+                simState.switchClosed ? 'bg-emerald-500 text-slate-950' : 'bg-amber-500 text-slate-950'
+              }`}
+            >
+              {simState.switchClosed ? 'فتح المفتاح (إشعال مصباح النيون لحظياً)' : 'إغلاق المفتاح'}
+            </button>
+            <span className="text-xs text-slate-300">الجهد المتولد عند الفتح: <strong className="text-amber-400">&gt; 80 V (لحظي)</strong></span>
+          </div>
+        )}
+
+        {/* Grade 6 Optics / Interference / Young / Polarization Controls */}
+        {(activeExp.id.includes('young') || activeExp.id.includes('interference') || activeExp.id.includes('diffraction') || activeExp.id.includes('hertz') || activeExp.id.includes('wave')) && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-1">
+              <div className="flex justify-between text-xs"><span>الطول الموجي (λ)</span><span className="font-mono-num text-sky-400">{simState.opticsWavelengthNm} nm</span></div>
+              <input type="range" min={380} max={720} value={simState.opticsWavelengthNm} onChange={(e) => setSimState((p) => ({ ...p, opticsWavelengthNm: Number(e.target.value) }))} className="lab-slider w-full" />
+            </label>
+            <label className="block space-y-1">
+              <div className="flex justify-between text-xs"><span>عرض الشق أو البعد (a / d)</span><span className="font-mono-num text-sky-400">{simState.opticsSlitMm} mm</span></div>
+              <input type="range" min={0.2} max={1.5} step={0.1} value={simState.opticsSlitMm} onChange={(e) => setSimState((p) => ({ ...p, opticsSlitMm: Number(e.target.value) }))} className="lab-slider w-full" />
+            </label>
+          </div>
+        )}
+
+        {/* Grade 6 Photoelectric Controls */}
+        {activeExp.simMode === 'g6_modern_physics_lab' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-1">
+              <div className="flex justify-between text-xs"><span>طول موجة الضوء الساقط</span><span className="font-mono-num text-sky-400">{simState.opticsWavelengthNm} nm</span></div>
+              <input type="range" min={250} max={650} value={simState.opticsWavelengthNm} onChange={(e) => setSimState((p) => ({ ...p, opticsWavelengthNm: Number(e.target.value) }))} className="lab-slider w-full" />
+            </label>
+            <label className="block space-y-1">
+              <div className="flex justify-between text-xs"><span>جهد الإيقاف (Stopping Voltage)</span><span className="font-mono-num text-sky-400">{simState.stoppingVoltage.toFixed(1)} V</span></div>
+              <input type="range" min={0} max={3.0} step={0.1} value={simState.stoppingVoltage} onChange={(e) => setSimState((p) => ({ ...p, stoppingVoltage: Number(e.target.value) }))} className="lab-slider w-full" />
+            </label>
+          </div>
+        )}
+
+        {/* Grade 6 Electronics Controls */}
+        {activeExp.simMode === 'g6_electronics_lab' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex gap-2">
+              <button onClick={() => setSimState((p) => ({ ...p, diodeBias: 'forward' }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.diodeBias === 'forward' ? 'bg-emerald-500 text-slate-950' : 'bg-[#10243f] text-slate-200'}`}>انحياز أمامي (توصيل)</button>
+              <button onClick={() => setSimState((p) => ({ ...p, diodeBias: 'reverse' }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.diodeBias === 'reverse' ? 'bg-red-500 text-white' : 'bg-[#10243f] text-slate-200'}`}>انحياز عكسي (عزل)</button>
+            </div>
+            <label className="block space-y-1">
+              <div className="flex justify-between text-xs"><span>تيار القاعدة (I_B)</span><span className="font-mono-num text-sky-400">{simState.transistorIbUa} µA</span></div>
+              <input type="range" min={10} max={120} value={simState.transistorIbUa} onChange={(e) => setSimState((p) => ({ ...p, transistorIbUa: Number(e.target.value) }))} className="lab-slider w-full" />
+            </label>
           </div>
         )}
       </section>
