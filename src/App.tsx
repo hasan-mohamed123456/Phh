@@ -53,7 +53,7 @@ function detectInitialDeviceMode(): DeviceMode {
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('lab');
   const [deviceMode, setDeviceMode] = useState<DeviceMode>(detectInitialDeviceMode);
-  const [activeExperimentId, setActiveExperimentId] = useState<string>('exp_ch3_ohms_law');
+  const [activeExperimentId, setActiveExperimentId] = useState<string>('circuit_ohms_law');
   const [labLaunchSeq, setLabLaunchSeq] = useState(0);
   const [selectedExperimentCard, setSelectedExperimentCard] = useState<ExperimentCardData | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);

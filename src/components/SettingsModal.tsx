@@ -82,7 +82,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
-                9 فصول · 12 تجربة كتاب + مختبر RC إثرائي (فيزياء 2027)
+                9 فصول · 25 نشاط وتجربة + 3 محاكاة (الطبعة 14 / 2025)
               </p>
             </button>
 

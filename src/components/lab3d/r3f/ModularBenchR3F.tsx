@@ -23,6 +23,7 @@ import { LabWorkbenchMeshR3F } from './LabWorkbenchMeshR3F';
 import { InstrumentLiveState, InstrumentModelR3F } from './InstrumentModelsR3F';
 import {
   Cable,
+  CheckCircle2,
   Grid3X3,
   Pause,
   Play,
@@ -32,7 +33,9 @@ import {
   Search,
   Tag,
   Trash2,
+  Wrench,
   X,
+  Zap,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -212,6 +215,82 @@ const TerminalWireMesh: React.FC<TerminalWireMeshProps> = ({
   );
 };
 
+interface MissingWireGuideProps {
+  start: [number, number, number];
+  end: [number, number, number];
+  color: string;
+  onConnect: () => void;
+}
+
+/** Interactive pulsing dashed arc showing the exact single missing wire the student can tap to fix */
+const MissingWireGuideMesh: React.FC<MissingWireGuideProps> = ({
+  start,
+  end,
+  color,
+  onConnect,
+}) => {
+  const pulseRef = useRef<THREE.Group>(null);
+
+  const dots = useMemo(() => {
+    const p1 = new THREE.Vector3(start[0], start[1], start[2]);
+    const p4 = new THREE.Vector3(end[0], end[1], end[2]);
+    const midY = Math.max(start[1], end[1]) + 0.92;
+    const p2 = new THREE.Vector3(
+      THREE.MathUtils.lerp(p1.x, p4.x, 0.3),
+      midY,
+      THREE.MathUtils.lerp(p1.z, p4.z, 0.3) + 0.25
+    );
+    const p3 = new THREE.Vector3(
+      THREE.MathUtils.lerp(p1.x, p4.x, 0.7),
+      midY,
+      THREE.MathUtils.lerp(p1.z, p4.z, 0.7) + 0.25
+    );
+    const curve = new THREE.CatmullRomCurve3([p1, p2, p3, p4]);
+    return curve.getPoints(16);
+  }, [start, end]);
+
+  useFrame(({ clock }) => {
+    if (!pulseRef.current) return;
+    const s = 1 + Math.sin(clock.elapsedTime * 5) * 0.22;
+    pulseRef.current.children.forEach((child, idx) => {
+      if (idx >= 2) child.scale.setScalar(s);
+    });
+  });
+
+  return (
+    <group
+      ref={pulseRef}
+      onClick={(e) => {
+        e.stopPropagation();
+        onConnect();
+      }}
+    >
+      {/* Glowing target rings at the two exact terminals */}
+      <mesh position={start}>
+        <sphereGeometry args={[0.11, 14, 14]} />
+        <meshBasicMaterial color={color} transparent opacity={0.75} />
+      </mesh>
+      <mesh position={end}>
+        <sphereGeometry args={[0.11, 14, 14]} />
+        <meshBasicMaterial color={color} transparent opacity={0.75} />
+      </mesh>
+      {/* Pulsing dashed dots along the missing wire path */}
+      {dots.slice(1, -1).map((pt, i) => (
+        <mesh key={i} position={[pt.x, pt.y, pt.z]}>
+          <sphereGeometry args={[0.048, 10, 10]} />
+          <meshStandardMaterial
+            color={color}
+            emissive={color}
+            emissiveIntensity={1.6}
+            transparent
+            opacity={0.95}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+};
+
 interface CameraRigProps {
   resetSignal: number;
   zoomSignal: { delta: number; seq: number };
@@ -317,9 +396,11 @@ interface ComponentState {
   blockedBySwitch: boolean;
   blownFuse: boolean;
   hasOpenLoop: boolean;
+  missingPolarity: 'pos' | 'neg' | null;
   dischargeMode: boolean;
   flowDirection: number;
   memberIds: Set<string>;
+  coreMemberIds: Set<string>;
 }
 
 function getSourceVoltage(item: PlacedInstrument, lightBoost: number): number {
@@ -411,6 +492,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
   const [trayOpen, setTrayOpen] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'wires' | InstrumentCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [repairOpen, setRepairOpen] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
 
   // Faraday electromagnetic induction pulse state (updates galvanometers when magnet moves near coil)
@@ -488,6 +570,8 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
     validWires.forEach((w) => {
       rawAdj.get(w.fromId)?.add(w.toId);
       rawAdj.get(w.toId)?.add(w.fromId);
+      // Earth/ground wires never complete a DC battery/source loop
+      if (w.fromTerminal === 'earth' || w.toTerminal === 'earth') return;
       const a = itemById.get(w.fromId)!;
       const b = itemById.get(w.toId)!;
       if (!isSwitchOpen(a) && !isSwitchOpen(b)) {
@@ -561,19 +645,83 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         sourceV = 9;
       }
 
-      const totalR = members.reduce((sum, m) => sum + getLoadResistance(m), 0);
-      const effectiveR = totalR > 0 ? Math.max(1, totalR) : 10;
+      // Real 2-core pruning: remove degree-1 dangling nodes so no device turns on with a single wire
+      const deg = new Map<string, number>();
+      memberIds.forEach((id) => deg.set(id, 0));
+      const compWiresList = validWires.filter((w) => compWireIds.has(w.id));
+      compWiresList.forEach((w) => {
+        deg.set(w.fromId, (deg.get(w.fromId) ?? 0) + 1);
+        deg.set(w.toId, (deg.get(w.toId) ?? 0) + 1);
+      });
+      const activeNodes = new Set(memberIds);
+      const activeEdges = new Set(compWiresList.map((w) => w.id));
+      let pruned = true;
+      while (pruned) {
+        pruned = false;
+        for (const id of Array.from(activeNodes)) {
+          if ((deg.get(id) ?? 0) < 2) {
+            activeNodes.delete(id);
+            pruned = true;
+            for (const w of compWiresList) {
+              if (!activeEdges.has(w.id)) continue;
+              if (w.fromId === id || w.toId === id) {
+                activeEdges.delete(w.id);
+                const other = w.fromId === id ? w.toId : w.fromId;
+                if (activeNodes.has(other)) {
+                  deg.set(other, Math.max(0, (deg.get(other) ?? 0) - 1));
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Check BOTH topology (2-core) AND polarity: source MUST have BOTH red (+) AND blue (−) wires in the active loop!
+      const coreMembers = Array.from(activeNodes)
+        .map((id) => itemById.get(id)!)
+        .filter(Boolean);
+      const activeEdgesList = compWiresList.filter((w) => activeEdges.has(w.id));
+      const coreSources = coreMembers.filter((m) => POWER_SOURCE_KINDS.has(m.kind));
+      const coreNonSources = coreMembers.filter((m) => !POWER_SOURCE_KINDS.has(m.kind));
+      const hasTermIn = (nodeId: string, term: WireTerminal, list: CustomWire[]) =>
+        list.some(
+          (w) =>
+            (w.fromId === nodeId && w.fromTerminal === term) ||
+            (w.toId === nodeId && w.toTerminal === term)
+        );
+      const hasBothTermsIn = (nodeId: string, list: CustomWire[]) =>
+        hasTermIn(nodeId, 'pos', list) && hasTermIn(nodeId, 'neg', list);
+
+      const coreSourceHasBoth = coreSources.some((s) => hasBothTermsIn(s.id, activeEdgesList));
+      const coreCapHasBoth =
+        dischargeMode &&
+        hasCapacitor &&
+        coreMembers.some((m) => m.kind === 'capacitor' && hasBothTermsIn(m.id, activeEdgesList));
+      const coreLoadHasBoth = coreNonSources.some((m) => hasBothTermsIn(m.id, activeEdgesList));
+      const hasBothPolarities = (coreSourceHasBoth || coreCapHasBoth) && coreLoadHasBoth;
+
+      // Determine which polarity is missing on the source(s) for crystal-clear Arabic guidance
+      let missingPolarity: 'pos' | 'neg' | null = null;
+      const sourceNodes = sources.length > 0 ? sources : dischargeMode ? members.filter((m) => m.kind === 'capacitor') : [];
+      if (sourceNodes.length > 0 && !hasBothPolarities) {
+        const anyPos = sourceNodes.some((s) => hasTermIn(s.id, 'pos', compWiresList));
+        const anyNeg = sourceNodes.some((s) => hasTermIn(s.id, 'neg', compWiresList));
+        if (anyPos && !anyNeg) missingPolarity = 'neg';
+        else if (!anyPos && anyNeg) missingPolarity = 'pos';
+      }
 
       const hasSource = sources.length > 0 || dischargeMode;
       const blockedBySwitch = getRawNeighborsHasOpenSwitch(memberIds);
-      // Real loop requires at least 2 nodes and edges >= nodes (cycle OR red+blue pair between source and load)
-      const isClosedLoop = memberIds.size >= 2 && compWireIds.size >= memberIds.size;
+      const isClosedLoop = activeNodes.size >= 2 && hasBothPolarities;
+      const effectiveActiveNodes = isClosedLoop ? activeNodes : new Set<string>();
 
+      const loopR = (isClosedLoop ? coreMembers : members).reduce((sum, m) => sum + getLoadResistance(m), 0);
+      const effectiveR = loopR > 0 ? Math.max(1, loopR) : 10;
       const potentialCurrent = hasSource && isClosedLoop && sourceV > 0 ? sourceV / effectiveR : 0;
 
-      // Check fuse limit inside this component
+      // Check fuse limit inside the active loop
       let blownFuse = false;
-      members.forEach((m) => {
+      (isClosedLoop ? coreMembers : members).forEach((m) => {
         if (m.kind === 'fuse_holder' && potentialCurrent > m.value) {
           blownFuse = true;
           blownFuseIds.add(m.id);
@@ -588,7 +736,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
 
       const state: ComponentState = {
         sourceV: hasSource ? sourceV : 0,
-        totalR,
+        totalR: loopR,
         currentA,
         powerW,
         closed,
@@ -596,14 +744,16 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         blockedBySwitch,
         blownFuse,
         hasOpenLoop: hasSource && !isClosedLoop && !blockedBySwitch,
+        missingPolarity,
         dischargeMode,
         flowDirection,
         memberIds,
+        coreMemberIds: effectiveActiveNodes,
       };
 
       memberIds.forEach((id) => compByItemId.set(id, state));
       if (closed && currentA > 0.005) {
-        compWireIds.forEach((wid) => {
+        activeEdges.forEach((wid) => {
           activeWireIds.add(wid);
           wireFlowMap.set(wid, { speed: flowSpeed, dir: flowDirection });
         });
@@ -693,7 +843,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         });
       } else if (it.kind === 'solenoid' || it.kind === 'electromagnet') {
         const comp = circuitAnalysis.compByItemId.get(it.id);
-        if (comp && comp.closed && comp.currentA > 0.05) {
+        if (comp && comp.closed && comp.coreMemberIds.has(it.id) && comp.currentA > 0.05) {
           const s = Math.min(2.6, comp.currentA * 0.55) * (it.kind === 'electromagnet' ? 1.35 : 1);
           sources.push({
             x: slot.x,
@@ -814,6 +964,13 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       const P = comp?.powerW ?? 0;
       const blown = circuitAnalysis.blownFuseIds.has(it.id);
 
+      const inCore = Boolean(comp?.coreMemberIds.has(it.id));
+      const activeHere = isClosed && inCore;
+      const wireCountHere = customWires.reduce(
+        (n, w) => (w.fromId === it.id || w.toId === it.id ? n + 1 : n),
+        0
+      );
+
       const statusSub = !running
         ? 'PAUSED'
         : !comp
@@ -822,64 +979,88 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             ? 'FUSE BLOWN'
             : comp.blockedBySwitch && !isClosed
               ? 'SWITCH OFF'
-              : comp.hasOpenLoop
-                ? 'OPEN LOOP'
-                : isClosed
-                  ? `${R.toFixed(0)} Ω LOOP`
-                  : 'NO SOURCE';
+              : comp.missingPolarity === 'neg'
+                ? 'NEED − BLUE'
+                : comp.missingPolarity === 'pos'
+                  ? 'NEED + RED'
+                  : comp.hasOpenLoop
+                    ? 'OPEN LOOP'
+                    : isClosed
+                      ? inCore
+                        ? `${R.toFixed(0)} Ω LOOP`
+                        : 'NOT IN LOOP'
+                      : 'NO SOURCE';
 
       switch (it.kind) {
         case 'psu':
           map[it.id] = {
             displayValue: `${it.value.toFixed(0)} V`,
-            displaySub: isClosed ? `${I.toFixed(2)} A` : running ? 'OPEN' : 'STANDBY',
-            displayAccent: isClosed ? '#4ade80' : '#f8fafc',
+            displaySub: activeHere
+              ? `${I.toFixed(2)} A`
+              : comp?.missingPolarity === 'neg'
+                ? 'NEED −'
+                : comp?.missingPolarity === 'pos'
+                  ? 'NEED +'
+                  : running
+                    ? 'OPEN'
+                    : 'STANDBY',
+            displayAccent: activeHere ? '#4ade80' : '#f8fafc',
           };
           break;
-        case 'ammeter':
+        case 'ammeter': {
+          const ammeterI = activeHere ? I : 0;
           map[it.id] = {
-            displayValue: `${I.toFixed(2)} A`,
+            displayValue: `${ammeterI.toFixed(2)} A`,
             displaySub: statusSub,
-            displayAccent: I > 0.005 ? '#fbbf24' : '#94a3b8',
+            displayAccent: ammeterI > 0.005 ? '#fbbf24' : '#94a3b8',
           };
           break;
-        case 'voltmeter':
+        }
+        case 'voltmeter': {
+          const voltActive = activeHere && comp?.hasSource && !comp.blownFuse;
           map[it.id] = {
-            displayValue: `${(comp?.hasSource && running && !comp.blownFuse ? V : 0).toFixed(2)} V`,
-            displaySub: comp?.hasSource ? 'CONNECTED' : 'UNWIRED',
-            displayAccent: comp?.hasSource ? '#38bdf8' : '#94a3b8',
+            displayValue: `${(voltActive ? V : 0).toFixed(2)} V`,
+            displaySub: voltActive
+              ? 'CONNECTED'
+              : wireCountHere === 1
+                ? '1 WIRE ONLY'
+                : statusSub,
+            displayAccent: voltActive ? '#38bdf8' : '#94a3b8',
           };
           break;
+        }
         case 'galvanometer': {
           const linkedCoils = circuitAnalysis.galvToCoils.get(it.id) || [];
           const inducedMa = linkedCoils.reduce((sum, cid) => sum + (inducedPulses[cid] ?? 0), 0);
-          const dcMa = isClosed ? THREE.MathUtils.clamp(I * 120 * (comp?.flowDirection ?? 1), -490, 490) : 0;
+          const dcMa = activeHere ? THREE.MathUtils.clamp(I * 120 * (comp?.flowDirection ?? 1), -490, 490) : 0;
           const totalMa = Math.abs(inducedMa) > Math.abs(dcMa) ? inducedMa : dcMa;
           map[it.id] = {
             displayValue: `${totalMa > 0 ? '+' : ''}${totalMa.toFixed(0)} mA`,
-            displaySub: Math.abs(inducedMa) > 5 ? 'INDUCED!' : isClosed ? 'CURRENT' : 'MOVE MAGNET',
+            displaySub: Math.abs(inducedMa) > 5 ? 'INDUCED!' : activeHere ? 'CURRENT' : 'MOVE MAGNET',
             displayAccent: Math.abs(totalMa) > 5 ? '#34d399' : '#94a3b8',
           };
           break;
         }
         case 'ohmmeter':
           map[it.id] = {
-            displayValue: comp && comp.totalR > 0 ? `${comp.totalR.toFixed(1)} Ω` : '--- Ω',
-            displaySub: comp ? 'MEASURED' : 'UNWIRED',
+            displayValue: comp && wireCountHere >= 2 && comp.totalR > 0 ? `${comp.totalR.toFixed(1)} Ω` : '--- Ω',
+            displaySub: comp && wireCountHere >= 2 ? 'MEASURED' : wireCountHere === 1 ? '1 WIRE ONLY' : 'UNWIRED',
             displayAccent: '#fb923c',
           };
           break;
-        case 'multimeter':
+        case 'multimeter': {
+          const meterI = activeHere ? I : 0;
           map[it.id] = {
-            displayValue: `${I.toFixed(2)} A`,
-            displaySub: isClosed ? `${V.toFixed(0)}V · ${P.toFixed(1)}W` : statusSub,
-            displayAccent: I > 0.005 ? '#facc15' : '#cbd5e1',
+            displayValue: `${meterI.toFixed(2)} A`,
+            displaySub: activeHere ? `${V.toFixed(0)}V · ${P.toFixed(1)}W` : statusSub,
+            displayAccent: meterI > 0.005 ? '#facc15' : '#cbd5e1',
           };
           break;
+        }
         case 'oscilloscope':
           map[it.id] = {
             displayValue: `${it.value} Hz`,
-            displaySub: isClosed ? `${V.toFixed(1)}V · ${I.toFixed(2)}A` : statusSub,
+            displaySub: activeHere ? `${V.toFixed(1)}V · ${I.toFixed(2)}A` : statusSub,
           };
           break;
         case 'lux_meter': {
@@ -895,27 +1076,27 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         case 'bulb':
         case 'led_diode':
           map[it.id] = {
-            bulbGlow: isClosed ? THREE.MathUtils.clamp(I / 1.1, 0.25, 2.0) : 0,
-            circuitClosed: isClosed,
+            bulbGlow: activeHere ? THREE.MathUtils.clamp(I / 1.1, 0.25, 2.0) : 0,
+            circuitClosed: activeHere,
           };
           break;
         case 'dc_motor':
         case 'fan_load':
           map[it.id] = {
-            motorSpeed: isClosed ? THREE.MathUtils.clamp(I * 5.2, 2.0, 22) : 0,
-            circuitClosed: isClosed,
+            motorSpeed: activeHere ? THREE.MathUtils.clamp(I * 5.2, 2.0, 22) : 0,
+            circuitClosed: activeHere,
           };
           break;
         case 'buzzer':
           map[it.id] = {
-            buzzerActive: isClosed && I > 0.05,
-            circuitClosed: isClosed,
+            buzzerActive: activeHere && I > 0.05,
+            circuitClosed: activeHere,
           };
           break;
         case 'heater_coil':
           map[it.id] = {
-            heatGlow: isClosed ? THREE.MathUtils.clamp((I * I * it.value) / 14, 0.15, 2.0) : 0,
-            circuitClosed: isClosed,
+            heatGlow: activeHere ? THREE.MathUtils.clamp((I * I * it.value) / 14, 0.15, 2.0) : 0,
+            circuitClosed: activeHere,
           };
           break;
         case 'fuse_holder':
@@ -928,8 +1109,8 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         case 'electromagnet': {
           const hasPulse = Math.abs(inducedPulses[it.id] ?? 0) > 5;
           map[it.id] = {
-            fieldActive: (isClosed && I > 0.05) || hasPulse,
-            circuitClosed: isClosed,
+            fieldActive: (activeHere && I > 0.05) || hasPulse,
+            circuitClosed: activeHere,
           };
           break;
         }
@@ -963,7 +1144,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
     });
 
     return map;
-  }, [items, circuitAnalysis, running, lightBoosts, inducedPulses, magnetismData, electroscopeAngles]);
+  }, [items, customWires, circuitAnalysis, running, lightBoosts, inducedPulses, magnetismData, electroscopeAngles]);
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1081,6 +1262,357 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
     prevCoilFluxRef.current = {};
   };
 
+  // Instruments that belong in an electric circuit (excludes purely optical/electrostatic/magnet items)
+  const circuitItems = useMemo(
+    () =>
+      items.filter((it) => {
+        const cat = INSTRUMENT_MAP[it.kind]?.category;
+        return cat === 'power' || cat === 'meters' || cat === 'circuit' || it.kind === 'solenoid' || it.kind === 'electromagnet' || it.kind === 'pickup_coil' || it.kind === 'solar_panel' || it.kind === 'wind_turbine';
+      }),
+    [items]
+  );
+
+  // Live Circuit Diagnostics for the student repair panel
+  const circuitDiagnostics = useMemo(() => {
+    const issues: {
+      id: string;
+      text: string;
+      fixLabel?: string;
+      onFix?: () => void;
+    }[] = [];
+
+    if (circuitItems.length === 0) {
+      return { issues, healthy: false, hasCircuit: false };
+    }
+
+    const sources = circuitItems.filter((it) => POWER_SOURCE_KINDS.has(it.kind));
+    if (sources.length === 0) {
+      issues.push({
+        id: 'no-source',
+        text: 'لا يوجد مصدر جهد (أضف مجهّز DC أو بطارية).',
+      });
+    }
+
+    if (!running) {
+      issues.push({
+        id: 'paused',
+        text: 'المحاكاة متوقفة مؤقتاً — اضغط تشغيل لبدء سريان التيار.',
+        fixLabel: 'تشغيل',
+        onFix: () => onToggleRunning?.(),
+      });
+    }
+
+    circuitItems.forEach((it) => {
+      if (isSwitchOpen(it)) {
+        const name = INSTRUMENT_MAP[it.kind].shortLabel;
+        issues.push({
+          id: `sw-${it.id}`,
+          text: `${name} مفصول ويمنع مرور التيار (0.00 A).`,
+          fixLabel: 'تشغيل',
+          onFix: () =>
+            onChangeItems(
+              items.map((x) => (x.id === it.id ? { ...x, value: 1 } : x))
+            ),
+        });
+      }
+    });
+
+    circuitAnalysis.blownFuseIds.forEach((fid) => {
+      const fItem = itemById.get(fid);
+      if (!fItem) return;
+      issues.push({
+        id: `fuse-${fid}`,
+        text: `انصهر فاصم الأمان لأن التيار تجاوز ${fItem.value} A.`,
+        fixLabel: 'استبدال',
+        onFix: () =>
+          onChangeItems(
+            items.map((x) => (x.id === fid ? { ...x, value: Math.max(10, x.value + 5) } : x))
+          ),
+      });
+    });
+
+    // Check wire count per circuit device
+    const wireDegree = new Map<string, number>();
+    circuitItems.forEach((it) => wireDegree.set(it.id, 0));
+    customWires.forEach((w) => {
+      if (wireDegree.has(w.fromId)) wireDegree.set(w.fromId, (wireDegree.get(w.fromId) ?? 0) + 1);
+      if (wireDegree.has(w.toId)) wireDegree.set(w.toId, (wireDegree.get(w.toId) ?? 0) + 1);
+    });
+
+    const unwired = circuitItems.filter((it) => (wireDegree.get(it.id) ?? 0) === 0);
+    if (unwired.length > 0) {
+      issues.push({
+        id: 'unwired',
+        text: `أدوات غير موصولة بالأسلاك: ${unwired.map((u) => INSTRUMENT_MAP[u.kind].shortLabel).join('، ')}.`,
+      });
+    }
+
+    const dangling = circuitItems.filter((it) => (wireDegree.get(it.id) ?? 0) === 1);
+    if (dangling.length > 0 && !circuitAnalysis.primaryComp?.closed) {
+      issues.push({
+        id: 'dangling',
+        text: `مسار مفتوح عند: ${dangling.map((d) => INSTRUMENT_MAP[d.kind].shortLabel).join('، ')} — اربط السلك الثاني لإغلاق الحلقة.`,
+      });
+    } else if (dangling.length > 0) {
+      issues.push({
+        id: 'dangling-meter',
+        text: `موصول بسلك واحد فقط (لا يعمل): ${dangling.map((d) => INSTRUMENT_MAP[d.kind].shortLabel).join('، ')}.`,
+      });
+    }
+
+    if (circuitAnalysis.primaryComp?.missingPolarity === 'neg') {
+      issues.push({
+        id: 'missing-neg',
+        text: 'موصول بالسلك الموجب (+ أحمر) فقط — ناقص السلك السالب (− أزرق) ولن تعمل الدارة (0.00 A).',
+      });
+    } else if (circuitAnalysis.primaryComp?.missingPolarity === 'pos') {
+      issues.push({
+        id: 'missing-pos',
+        text: 'موصول بالسلك السالب (− أزرق) فقط — ناقص السلك الموجب (+ أحمر) ولن تعمل الدارة (0.00 A).',
+      });
+    }
+
+    const healthy = Boolean(circuitAnalysis.primaryComp?.closed && circuitAnalysis.primaryComp.currentA > 0.005 && issues.length === 0);
+    return { issues, healthy, hasCircuit: true };
+  }, [circuitItems, items, customWires, circuitAnalysis, running, itemById, onChangeItems, onToggleRunning]);
+
+  // Identify the EXACT single missing wire to complete or repair the circuit
+  const missingWireHint = useMemo((): {
+    fromId: string;
+    toId: string;
+    fromTerminal: WireTerminal;
+    toTerminal: WireTerminal;
+    color: string;
+    label: string;
+  } | null => {
+    if (circuitItems.length < 2) return null;
+    if (circuitAnalysis.primaryComp?.closed && circuitDiagnostics.issues.every((i) => i.id !== 'dangling-meter' && i.id !== 'unwired')) {
+      return null;
+    }
+
+    const deg = new Map<string, number>();
+    circuitItems.forEach((it) => deg.set(it.id, 0));
+    customWires.forEach((w) => {
+      if (deg.has(w.fromId)) deg.set(w.fromId, (deg.get(w.fromId) ?? 0) + 1);
+      if (deg.has(w.toId)) deg.set(w.toId, (deg.get(w.toId) ?? 0) + 1);
+    });
+
+    const isAlreadyDirectlyLinked = (aId: string, bId: string, term: WireTerminal) =>
+      customWires.some(
+        (w) =>
+          w.fromTerminal === term &&
+          w.toTerminal === term &&
+          ((w.fromId === aId && w.toId === bId) || (w.fromId === bId && w.toId === aId))
+      );
+
+    const sources = circuitItems.filter((it) => POWER_SOURCE_KINDS.has(it.kind));
+    const dangling = circuitItems.filter((it) => (deg.get(it.id) ?? 0) === 1);
+    const unwired = circuitItems.filter((it) => (deg.get(it.id) ?? 0) === 0);
+
+    // Case 0: Loop is wired with ONLY ONE polarity (all red + OR all blue −) -> guide the exact missing opposite wire!
+    const missingPol = circuitAnalysis.primaryComp?.missingPolarity;
+    if (missingPol && sources.length > 0 && unwired.length === 0) {
+      const src = sources[0];
+      const other = circuitItems.find((it) => it.id !== src.id && !POWER_SOURCE_KINDS.has(it.kind)) || circuitItems.find((it) => it.id !== src.id);
+      if (other && !isAlreadyDirectlyLinked(other.id, src.id, missingPol)) {
+        const isBlue = missingPol === 'neg';
+        return {
+          fromId: other.id,
+          toId: src.id,
+          fromTerminal: missingPol,
+          toTerminal: missingPol,
+          color: isBlue ? '#2563eb' : '#ef4444',
+          label: `السلك الناقص: (${INSTRUMENT_MAP[other.kind].shortLabel}) ← (${INSTRUMENT_MAP[src.kind].shortLabel}) ${isBlue ? 'أزرق (−)' : 'أحمر (+)'}`,
+        };
+      }
+    }
+
+    // Case 1: Two open ends in an open chain (e.g., PSU -> Switch -> Ammeter -> Bulb) -> ONE opposite-polarity return wire closes the entire circuit!
+    if (dangling.length >= 2) {
+      const a = dangling.find((d) => !POWER_SOURCE_KINDS.has(d.kind)) || dangling[dangling.length - 1];
+      const b = dangling.find((d) => d.id !== a.id && POWER_SOURCE_KINDS.has(d.kind)) || dangling.find((d) => d.id !== a.id)!;
+      const srcHasPos = customWires.some(
+        (w) => (w.fromId === b.id && w.fromTerminal === 'pos') || (w.toId === b.id && w.toTerminal === 'pos')
+      );
+      const srcHasNeg = customWires.some(
+        (w) => (w.fromId === b.id && w.fromTerminal === 'neg') || (w.toId === b.id && w.toTerminal === 'neg')
+      );
+      const term: WireTerminal = srcHasPos && !srcHasNeg ? 'neg' : !srcHasPos && srcHasNeg ? 'pos' : 'neg';
+      const useBlue = term === 'neg';
+      if (!isAlreadyDirectlyLinked(a.id, b.id, term)) {
+        return {
+          fromId: a.id,
+          toId: b.id,
+          fromTerminal: term,
+          toTerminal: term,
+          color: useBlue ? '#2563eb' : '#ef4444',
+          label: `السلك الناقص: (${INSTRUMENT_MAP[a.kind].shortLabel}) ← (${INSTRUMENT_MAP[b.kind].shortLabel}) ${useBlue ? 'أزرق (−)' : 'أحمر (+)'}`,
+        };
+      }
+    }
+
+    // Case 2: One dangling node + at least one unwired node -> connect them next!
+    if (dangling.length >= 1 && unwired.length >= 1) {
+      const a = dangling[0];
+      const b = unwired[0];
+      return {
+        fromId: a.id,
+        toId: b.id,
+        fromTerminal: 'pos',
+        toTerminal: 'pos',
+        color: '#ef4444',
+        label: `السلك الناقص: (${INSTRUMENT_MAP[a.kind].shortLabel}) ← (${INSTRUMENT_MAP[b.kind].shortLabel}) أحمر (+)`,
+      };
+    }
+
+    // Case 3: Fresh unwired instruments -> start from power source (+) to the next item
+    if (unwired.length >= 2) {
+      const a = sources.find((s) => (deg.get(s.id) ?? 0) === 0) || unwired[0];
+      const b = unwired.find((u) => u.id !== a.id)!;
+      return {
+        fromId: a.id,
+        toId: b.id,
+        fromTerminal: 'pos',
+        toTerminal: 'pos',
+        color: '#ef4444',
+        label: `ابدأ بربط: (${INSTRUMENT_MAP[a.kind].shortLabel}) ← (${INSTRUMENT_MAP[b.kind].shortLabel}) أحمر (+)`,
+      };
+    }
+
+    // Case 4: Single leftover unwired device alongside an already wired source/loop
+    if (unwired.length === 1 && circuitItems.length >= 2) {
+      const a = unwired[0];
+      const b = sources[0] || circuitItems.find((it) => it.id !== a.id)!;
+      return {
+        fromId: b.id,
+        toId: a.id,
+        fromTerminal: 'pos',
+        toTerminal: 'pos',
+        color: '#ef4444',
+        label: `أضف سلكاً لـ: (${INSTRUMENT_MAP[b.kind].shortLabel}) ← (${INSTRUMENT_MAP[a.kind].shortLabel}) أحمر (+)`,
+      };
+    }
+
+    // Case 5: Single dangling device -> close back to the power source with blue (−)
+    if (dangling.length === 1) {
+      const a = dangling[0];
+      const b = sources.find((s) => s.id !== a.id) || circuitItems.find((it) => it.id !== a.id)!;
+      const term: WireTerminal = 'neg';
+      if (!isAlreadyDirectlyLinked(a.id, b.id, term)) {
+        return {
+          fromId: a.id,
+          toId: b.id,
+          fromTerminal: term,
+          toTerminal: term,
+          color: '#2563eb',
+          label: `أغلق المسار: (${INSTRUMENT_MAP[a.kind].shortLabel}) ← (${INSTRUMENT_MAP[b.kind].shortLabel}) أزرق (−)`,
+        };
+      }
+    }
+
+    return null;
+  }, [circuitItems, customWires, circuitAnalysis.primaryComp?.closed, circuitAnalysis.primaryComp?.missingPolarity, circuitDiagnostics.issues]);
+
+  // Connect ONLY the single missing wire (preserving every other wire the student already placed!)
+  const handleConnectSingleMissingWire = () => {
+    if (!missingWireHint) return;
+    const nextWire: CustomWire = {
+      id: `fix-wire-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+      fromId: missingWireHint.fromId,
+      toId: missingWireHint.toId,
+      fromTerminal: missingWireHint.fromTerminal,
+      toTerminal: missingWireHint.toTerminal,
+      color: missingWireHint.color,
+      animated: true,
+    };
+    setCustomWires((prev) => [...prev, nextWire]);
+    setWireStartId(null);
+  };
+
+  // One-tap Auto-Repair: closes open switches, unpauses, lifts blown fuse, and wires placed circuit items into a proper red (+)/blue (−) closed loop
+  const handleAutoRepairCircuit = () => {
+    if (circuitItems.length < 2) return;
+    const fixedItems = items.map((it) => {
+      if (isSwitchOpen(it)) return { ...it, value: 1 };
+      if (circuitAnalysis.blownFuseIds.has(it.id)) return { ...it, value: Math.max(10, it.value + 5) };
+      return it;
+    });
+    onChangeItems(fixedItems);
+    if (!running && onToggleRunning) onToggleRunning();
+
+    // Order loop starting from a power source
+    const ordered = [...circuitItems].sort((a, b) => {
+      const aSrc = POWER_SOURCE_KINDS.has(a.kind) ? 0 : 1;
+      const bSrc = POWER_SOURCE_KINDS.has(b.kind) ? 0 : 1;
+      return aSrc - bSrc;
+    });
+
+    const newWires: CustomWire[] = [];
+    const now = Date.now();
+    for (let i = 0; i < ordered.length; i++) {
+      const from = ordered[i];
+      const to = ordered[(i + 1) % ordered.length];
+      const isReturn = i === ordered.length - 1;
+      newWires.push({
+        id: `auto-wire-${now}-${i}`,
+        fromId: from.id,
+        toId: to.id,
+        fromTerminal: isReturn ? 'neg' : 'pos',
+        toTerminal: isReturn ? 'neg' : 'pos',
+        color: isReturn ? '#2563eb' : '#ef4444',
+        animated: true,
+      });
+    }
+    setCustomWires(newWires);
+    setWireMode(false);
+    setWireStartId(null);
+  };
+
+  // Optional Broken-Circuit Repair Challenges (only loaded when student clicks!)
+  const loadRepairChallenge = (challenge: 'switch_wire' | 'unwired_ohm' | 'blown_fuse') => {
+    const t = Date.now();
+    setSelectedId(null);
+    setArmedKind(null);
+    setWireStartId(null);
+    setWireMode(true);
+    setSelectedWireOptIdx(1); // Start on blue (−) return wire for quick intuitive repair!
+
+    if (challenge === 'switch_wire') {
+      const psu: PlacedInstrument = { id: `c-psu-${t}`, kind: 'psu', slotIndex: 5, rotationY: 0, value: 12 };
+      const sw: PlacedInstrument = { id: `c-sw-${t}`, kind: 'knife_switch', slotIndex: 6, rotationY: 0, value: 0 };
+      const amm: PlacedInstrument = { id: `c-amm-${t}`, kind: 'ammeter', slotIndex: 7, rotationY: 0, value: 0 };
+      const bulb: PlacedInstrument = { id: `c-bulb-${t}`, kind: 'bulb', slotIndex: 8, rotationY: 0, value: 6 };
+      onChangeItems([psu, sw, amm, bulb]);
+      setCustomWires([
+        { id: `cw-1-${t}`, fromId: psu.id, toId: sw.id, fromTerminal: 'pos', toTerminal: 'pos', color: '#ef4444', animated: true },
+        { id: `cw-2-${t}`, fromId: sw.id, toId: amm.id, fromTerminal: 'pos', toTerminal: 'pos', color: '#ef4444', animated: true },
+        { id: `cw-3-${t}`, fromId: amm.id, toId: bulb.id, fromTerminal: 'pos', toTerminal: 'pos', color: '#ef4444', animated: true },
+      ]);
+      // Missing: turn ON switch + connect blue (−) wire from Bulb to PSU!
+    } else if (challenge === 'unwired_ohm') {
+      const psu: PlacedInstrument = { id: `c-psu-${t}`, kind: 'psu', slotIndex: 6, rotationY: 0, value: 10 };
+      const amm: PlacedInstrument = { id: `c-amm-${t}`, kind: 'ammeter', slotIndex: 7, rotationY: 0, value: 0 };
+      const res: PlacedInstrument = { id: `c-res-${t}`, kind: 'resistor_box', slotIndex: 8, rotationY: 0, value: 10 };
+      onChangeItems([psu, amm, res]);
+      setCustomWires([]);
+      setSelectedWireOptIdx(0); // Start on red (+) wire
+    } else {
+      const bat: PlacedInstrument = { id: `c-bat-${t}`, kind: 'car_battery', slotIndex: 5, rotationY: 0, value: 12 };
+      const fuse: PlacedInstrument = { id: `c-fuse-${t}`, kind: 'fuse_holder', slotIndex: 6, rotationY: 0, value: 1 };
+      const amm: PlacedInstrument = { id: `c-amm-${t}`, kind: 'ammeter', slotIndex: 7, rotationY: 0, value: 0 };
+      const heat: PlacedInstrument = { id: `c-heat-${t}`, kind: 'heater_coil', slotIndex: 8, rotationY: 0, value: 8 };
+      onChangeItems([bat, fuse, amm, heat]);
+      setCustomWires([
+        { id: `cw-1-${t}`, fromId: bat.id, toId: fuse.id, fromTerminal: 'pos', toTerminal: 'pos', color: '#ef4444', animated: true },
+        { id: `cw-2-${t}`, fromId: fuse.id, toId: amm.id, fromTerminal: 'pos', toTerminal: 'pos', color: '#ef4444', animated: true },
+        { id: `cw-3-${t}`, fromId: amm.id, toId: heat.id, fromTerminal: 'pos', toTerminal: 'pos', color: '#ef4444', animated: true },
+        { id: `cw-4-${t}`, fromId: heat.id, toId: bat.id, fromTerminal: 'neg', toTerminal: 'neg', color: '#2563eb', animated: true },
+      ]);
+      setWireMode(false);
+    }
+    setRepairOpen(true);
+  };
+
   const selectedSpec = selectedItem ? INSTRUMENT_MAP[selectedItem.kind] : null;
 
   // Smart Arabic circuit status summary pill
@@ -1100,6 +1632,18 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
     }
     if (circuitAnalysis.anyOpenSwitch) {
       return { text: 'المفتاح مفصول (0.00 A)', cls: 'border-red-400/50 bg-red-500/20 text-red-200' };
+    }
+    if (comp?.missingPolarity === 'neg') {
+      return {
+        text: 'ناقص السلك السالب (− أزرق) — 0.00 A',
+        cls: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
+      };
+    }
+    if (comp?.missingPolarity === 'pos') {
+      return {
+        text: 'ناقص السلك الموجب (+ أحمر) — 0.00 A',
+        cls: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
+      };
     }
     if (comp?.hasOpenLoop) {
       return {
@@ -1159,6 +1703,28 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           >
             <Cable className="h-3.5 w-3.5" />
             {wireMode ? 'إيقاف التوصيل' : 'ربط سلك'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRepairOpen((v) => !v)}
+            className={`flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition whitespace-nowrap ${
+              repairOpen
+                ? 'border-emerald-400 bg-emerald-500 text-slate-950'
+                : circuitDiagnostics.healthy
+                  ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                  : circuitDiagnostics.issues.length > 0
+                    ? 'border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                    : 'border-sky-500/25 bg-[#0c1b30] text-sky-200 hover:bg-[#132946]'
+            }`}
+          >
+            <Wrench className="h-3.5 w-3.5" />
+            إصلاح الدائرة
+            {circuitDiagnostics.issues.length > 0 && !circuitDiagnostics.healthy && (
+              <span className="rounded-full bg-amber-400 px-1.5 text-[10px] font-extrabold text-slate-950">
+                {circuitDiagnostics.issues.length}
+              </span>
+            )}
           </button>
 
           {wireMode && (
@@ -1254,6 +1820,108 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           )}
         </div>
       </div>
+
+      {/* Interactive Circuit Repair & Diagnostics Strip */}
+      {repairOpen && (
+        <div className="z-20 shrink-0 border-b border-emerald-400/30 bg-[#081a2d]/98 px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 font-extrabold text-white">
+              {circuitDiagnostics.healthy ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  <span className="text-emerald-300">أحسنت! الدائرة مغلقة وتعمل والأميتر يقرأ فعلياً</span>
+                </>
+              ) : (
+                <>
+                  <Wrench className="h-4 w-4 text-amber-400" />
+                  <span>نظام إصلاح الدائرة وفحص التوصيل</span>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {circuitItems.length >= 2 && !circuitDiagnostics.healthy && (
+                <button
+                  type="button"
+                  onClick={handleAutoRepairCircuit}
+                  className="flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-emerald-400 whitespace-nowrap"
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  إصلاح الأسلاك تلقائياً
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setRepairOpen(false)}
+                className="rounded-md p-1 text-slate-400 hover:text-white"
+                title="إغلاق"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {missingWireHint && (
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-sky-400/45 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-bold text-sky-100">
+              <span>⚡ {missingWireHint.label} (أو انقر على الخط المتقطع داخل الطاولة)</span>
+              <button
+                type="button"
+                onClick={handleConnectSingleMissingWire}
+                className="shrink-0 rounded-md bg-sky-400 px-2.5 py-1 text-[10px] font-extrabold text-slate-950 hover:bg-sky-300 whitespace-nowrap"
+              >
+                وصّل هذا السلك
+              </button>
+            </div>
+          )}
+
+          {circuitDiagnostics.issues.length > 0 && (
+            <div className="mt-1.5 flex flex-col gap-1 max-h-20 overflow-y-auto">
+              {circuitDiagnostics.issues.map((issue) => (
+                <div
+                  key={issue.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-100"
+                >
+                  <span>• {issue.text}</span>
+                  {issue.fixLabel && issue.onFix && (
+                    <button
+                      type="button"
+                      onClick={issue.onFix}
+                      className="shrink-0 rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-slate-950 hover:bg-amber-300"
+                    >
+                      {issue.fixLabel}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-sky-500/15 pt-1.5">
+            <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">تمارين إصلاح:</span>
+            <button
+              type="button"
+              onClick={() => loadRepairChallenge('switch_wire')}
+              className="rounded-md border border-sky-500/30 bg-[#0d223d] px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap"
+            >
+              1. مفتاح مفصول + سلك ناقص
+            </button>
+            <button
+              type="button"
+              onClick={() => loadRepairChallenge('unwired_ohm')}
+              className="rounded-md border border-sky-500/30 bg-[#0d223d] px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap"
+            >
+              2. ربط دارة أوم والأميتر
+            </button>
+            <button
+              type="button"
+              onClick={() => loadRepairChallenge('blown_fuse')}
+              className="rounded-md border border-sky-500/30 bg-[#0d223d] px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap"
+            >
+              3. فاصم أمان محترق
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Ultra-compact single-row Inspector Strip (never wraps or pushes the bottom tray off-screen on mobile!) */}
       {selectedItem && selectedSpec && (
@@ -1419,6 +2087,21 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
               />
             );
           })}
+
+          {/* Interactive dashed pulsing guide showing the EXACT single missing wire to repair */}
+          {repairOpen && missingWireHint && (() => {
+            const a = itemById.get(missingWireHint.fromId);
+            const b = itemById.get(missingWireHint.toId);
+            if (!a || !b) return null;
+            return (
+              <MissingWireGuideMesh
+                start={getTerminalWorldPos(a, missingWireHint.fromTerminal)}
+                end={getTerminalWorldPos(b, missingWireHint.toTerminal)}
+                color={missingWireHint.color}
+                onConnect={handleConnectSingleMissingWire}
+              />
+            );
+          })()}
 
           {/* Placed 3D Instruments */}
           {items.map((item) => {

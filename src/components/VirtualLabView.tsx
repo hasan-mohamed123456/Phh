@@ -102,6 +102,33 @@ const INITIAL_SIM_STATE: LabSimState = {
   isRunning: true,
 };
 
+const ACTIVITY_PRESETS: Record<string, Partial<LabSimState>> = {
+  ch1_charges_attraction_repulsion: { chargeMethod: 'friction', rodPolarity: 'negative' },
+  electrostatics_charging: { chargeMethod: 'induction', rodPolarity: 'negative' },
+  electroscope_lab: { chargeMethod: 'contact', rodPolarity: 'negative', electroscopeBaseCharge: 'neutral' },
+  ch1_electroscope_induction: { chargeMethod: 'induction', rodPolarity: 'positive', electroscopeBaseCharge: 'neutral', grounded: false },
+  ch2_magnetic_poles_force: { barrierType: 'none', showIronFilings: false },
+  magnetism_field: { barrierType: 'none', showIronFilings: true },
+  ch2_field_through_body: { barrierType: 'hand', showIronFilings: false, magnetStrength: 1.2 },
+  ch2_field_through_materials: { barrierType: 'cardboard', showIronFilings: true },
+  ch3_ammeter_current: { circuitMode: 'single', circuitVoltage: 6, r1Ohm: 4 },
+  ch3_voltmeter_potential: { circuitMode: 'single', circuitVoltage: 6, r1Ohm: 6 },
+  circuit_ohms_law: { circuitMode: 'single', circuitVoltage: 12, r1Ohm: 6 },
+  ch3_resistance_length: { circuitMode: 'single', circuitVoltage: 9, r1Ohm: 10 },
+  ch3_resistance_area: { circuitMode: 'parallel', circuitVoltage: 9, r1Ohm: 8, r2Ohm: 8 },
+  ch3_series_bulbs: { circuitMode: 'series', circuitVoltage: 12, r1Ohm: 6, r2Ohm: 6 },
+  ch3_parallel_bulbs: { circuitMode: 'parallel', circuitVoltage: 12, r1Ohm: 6, r2Ohm: 6 },
+  battery_lemon_cell: { cellType: 'lemon', acidConcentration: 0.85 },
+  ch4_simple_galvanic_cell: { cellType: 'voltaic', acidConcentration: 0.9 },
+  power_safety_lab: { circuitVoltage: 6, mainsAppliances: { heater: false, iron: false, washer: false, lamp: true, fan: false } },
+  ch5_home_appliances_power: { mainsAppliances: { heater: true, iron: true, washer: true, lamp: true, fan: true }, fuseLimitA: 10 },
+};
+
+function getActivityPreset(expId: string): LabSimState {
+  const override = ACTIVITY_PRESETS[expId];
+  return override ? { ...INITIAL_SIM_STATE, ...override } : INITIAL_SIM_STATE;
+}
+
 export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
   activeExperimentId,
   onSelectExperiment,
@@ -155,13 +182,16 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
   const isSmart = deviceMode === 'smartboard';
   const isMobile = deviceMode === 'mobile';
 
+  const activeExpIdRef = useRef<string>(activeExperimentId);
+
   // Strictly reset simulation state whenever switching experiments so data never leaks or mixes
   useEffect(() => {
+    activeExpIdRef.current = activeExperimentId;
     vStartRef.current = 0;
     tModeRef.current = 0;
     setRcHistory([{ t: 0, v: 0 }]);
     setDragEnabled(false);
-    setSimState(INITIAL_SIM_STATE);
+    setSimState(getActivityPreset(activeExperimentId));
   }, [activeExperimentId]);
 
   const [selectedLabChapter, setSelectedLabChapter] = useState<number>(() => activeExp.chapterId);
@@ -236,7 +266,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
     tModeRef.current = 0;
     setRcHistory([{ t: 0, v: 0 }]);
     setSimState({
-      ...INITIAL_SIM_STATE,
+      ...getActivityPreset(activeExpIdRef.current),
       rcVc: 0,
       rcTime: 0,
       rcSwitch: 'off',
@@ -252,7 +282,16 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
         e.preventDefault();
         setSimState((prev) => ({ ...prev, isRunning: !prev.isRunning }));
       } else if (e.key.toLowerCase() === 'r') {
-        resetExperiment();
+        vStartRef.current = 0;
+        tModeRef.current = 0;
+        setRcHistory([{ t: 0, v: 0 }]);
+        setSimState({
+          ...getActivityPreset(activeExpIdRef.current),
+          rcVc: 0,
+          rcTime: 0,
+          rcSwitch: 'off',
+        });
+        setCameraResetSignal((n) => n + 1);
       } else if (e.key.toLowerCase() === 'f') {
         setFullscreen((v) => !v);
       }
@@ -382,6 +421,36 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
         sub2Value: 'متجددة',
       };
     }
+    if (m === 'magnetism_field') {
+      const barrierLabel =
+        simState.barrierType === 'hand'
+          ? 'يد الإنسان'
+          : simState.barrierType === 'cardboard'
+            ? 'كارتون'
+            : simState.barrierType === 'water'
+              ? 'ماء'
+              : 'بدون حاجز';
+      return {
+        status: simState.barrierType === 'hand' ? 'ينفذ عبر اليد!' : simState.barrierType === 'none' ? 'مجال حر' : `ينفذ عبر ${barrierLabel}`,
+        mainLabel: 'شدة المغناطيس',
+        mainValue: `${simState.magnetStrength.toFixed(1)}×`,
+        sub1Label: 'الحاجز',
+        sub1Value: barrierLabel,
+        sub2Label: 'المرجع',
+        sub2Value: activeExp.pageBook ? `ص ${activeExp.pageBook}` : 'الفصل 2',
+      };
+    }
+    if (m === 'electromagnetic_induction') {
+      return {
+        status: simState.genType === 'ac' ? 'مولّد AC (متناوب)' : 'مولّد DC (مستمر)',
+        mainLabel: 'سرعة الدوران',
+        mainValue: `${simState.genSpeedRpm} RPM`,
+        sub1Label: 'المرجع',
+        sub1Value: activeExp.pageBook ? `ص ${activeExp.pageBook}` : 'الفصل 6',
+        sub2Label: 'الحالة',
+        sub2Value: simState.isRunning ? 'يولّد' : 'متوقف',
+      };
+    }
     return {
       status: activeExp.isAlternativeInteractive ? 'نشاط تفاعلي بديل' : 'جاهز للتشغيل',
       mainLabel: 'قوة التأثير',
@@ -392,9 +461,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
             ? simState.grounded
               ? 'مؤرّض (0°)'
               : `${Math.round(simState.chargeProgress * 45)}°`
-            : m === 'electromagnetism_oersted'
-              ? `${simState.emCurrentA.toFixed(1)} A`
-              : `${simState.genSpeedRpm} RPM`,
+            : `${simState.emCurrentA.toFixed(1)} A`,
       sub1Label: 'المرجع',
       sub1Value: activeExp.pageBook ? `ص ${activeExp.pageBook}` : 'إثرائي',
       sub2Label: 'الحالة',
@@ -417,6 +484,9 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
     }
     if (activeExp.simMode === 'energy_sources_lab' && simState.energySource === 'wind' && simState.windSpeedMs < 5.4) {
       return 'معلومة من الملزمة (ص 174): تحتاج توربينات الرياح إلى سرعة لا تقل عن 5.4 m/s للعمل بكفاءة.';
+    }
+    if (activeExp.simMode === 'magnetism_field' && simState.barrierType === 'hand') {
+      return 'نشاط (1) ص 40: نضع المغناطيس على ظهر اليد فتنجذب مثبتات الورق الفولاذية أسفل راحة اليد، مما يثبت أن المجال المغناطيسي ينفذ خلال جسم الإنسان!';
     }
     return null;
   }, [activeExp.simMode, simState]);
@@ -588,22 +658,6 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                 </button>
               );
             })}
-            {grade === 'grade3' && (
-              <button
-                onClick={() => {
-                  setSelectedLabChapter(0);
-                  onSelectExperiment('circuit_rc_visual');
-                  setViewTab('3d');
-                }}
-                className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition whitespace-nowrap ${
-                  selectedLabChapter === 0
-                    ? 'border-amber-400 bg-amber-500 text-slate-950'
-                    : 'border-amber-500/30 bg-[#0c1b30] text-amber-300 hover:text-amber-200'
-                }`}
-              >
-                إثرائي (RC)
-              </button>
-            )}
           </div>
 
           {chapterExperiments.length > 0 && (
@@ -1087,14 +1141,20 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
             >
               {simState.showIronFilings ? 'إخفاء برادة الحديد' : 'إظهار برادة الحديد'}
             </button>
-            <div className="flex gap-2">
-              {(['none', 'cardboard', 'water'] as const).map((b) => (
+            <div className="flex flex-wrap gap-1.5">
+              {(['none', 'hand', 'cardboard', 'water'] as const).map((b) => (
                 <button
                   key={b}
-                  onClick={() => setSimState((p) => ({ ...p, barrierType: b }))}
-                  className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.barrierType === b ? 'bg-amber-500 text-slate-950' : 'bg-[#10243f] text-slate-200'}`}
+                  onClick={() =>
+                    setSimState((p) => ({
+                      ...p,
+                      barrierType: b,
+                      showIronFilings: b === 'hand' ? false : p.showIronFilings,
+                    }))
+                  }
+                  className={`flex-1 rounded-xl px-2 py-2 text-xs font-bold whitespace-nowrap ${simState.barrierType === b ? 'bg-amber-500 text-slate-950' : 'bg-[#10243f] text-slate-200'}`}
                 >
-                  {b === 'none' ? 'بدون حاجز' : b === 'cardboard' ? 'كارتون' : 'ماء'}
+                  {b === 'none' ? 'بدون حاجز' : b === 'hand' ? 'يد الإنسان' : b === 'cardboard' ? 'كارتون' : 'ماء'}
                 </button>
               ))}
             </div>

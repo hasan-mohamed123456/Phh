@@ -50,7 +50,7 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
   onLaunchIn3D,
   onAskTutor,
 }) => {
-  const [filterMode, setFilterMode] = useState<'grouped' | 'extra' | number>('grouped');
+  const [filterMode, setFilterMode] = useState<'grouped' | number>('grouped');
   const [tryYourselfMode, setTryYourselfMode] = useState(true);
   const [revealedIds, setRevealedIds] = useState<string[]>([]);
   const voice = useVoiceNarration();
@@ -75,13 +75,6 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
   const textbookExperiments = useMemo(
     () => sourceList.filter((e) => !e.isVisualReferenceExtra && e.chapterId >= 1),
     [sourceList]
-  );
-  const extraExperiments = useMemo(
-    () =>
-      grade === 'grade3'
-        ? EXPERIMENTS_LIST.filter((e) => e.isVisualReferenceExtra || e.chapterId === 0)
-        : [],
-    [grade]
   );
 
   const groupedChapters = useMemo(() => {
@@ -196,12 +189,12 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
           <h1 className={`${isSmart ? 'text-2xl' : 'text-xl'} font-extrabold text-white`}>
             {grade === 'grade6'
               ? `أنشطة فيزياء السادس العلمي (${textbookExperiments.length} نشاطاً)`
-              : 'تجارب الثالث المتوسط مفصولة حسب الفصول'}
+              : `أنشطة فيزياء الثالث المتوسط (${textbookExperiments.length} نشاطاً)`}
           </h1>
           <p className="mt-1 text-xs text-slate-400">
             {grade === 'grade6'
               ? 'جميع الأنشطة العملية للفصول التسعة — الطبعة 11 (2025): المتسعات، الحث، AC، الموجات، البصريات، الحديثة والنسبية، الحالة الصلبة، الأطياف والليزر، النووية'
-              : 'تجارب الملزمة المنهجية (الفصول 1–9) مفصولة تماماً عن المختبر الإثرائي (RC)'}
+              : 'جميع أنشطة الكتاب الرسمي (الطبعة الرابعة عشر 1447هـ / 2025م) مفصولة حسب الفصول (1–9)'}
           </p>
         </div>
 
@@ -251,44 +244,19 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
             الفصل {ch}
           </button>
         ))}
-        {grade === 'grade3' && (
-          <button
-            onClick={() => setFilterMode('extra')}
-            className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-bold whitespace-nowrap ${
-              filterMode === 'extra'
-                ? 'border-amber-400 bg-amber-500 text-slate-950'
-                : 'border-amber-500/30 bg-[#0c1b30] text-amber-300'
-            }`}
-          >
-            إثرائي خارج الملزمة (RC)
-          </button>
-        )}
       </div>
 
-      {filterMode !== 'extra' &&
-        groupedChapters.map((group) => (
-          <section key={group.chapterId} className="space-y-3">
-            <div className="flex items-center justify-between border-b border-sky-500/20 pb-2">
-              <h2 className="text-sm font-extrabold text-sky-300">{group.title}</h2>
-              <span className="text-xs text-slate-400">
-                {group.items.length} {group.items.length === 1 ? 'نشاط' : 'أنشطة'}
-              </span>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.items.map(renderCard)}</div>
-          </section>
-        ))}
-
-      {grade === 'grade3' && (filterMode === 'grouped' || filterMode === 'extra') && extraExperiments.length > 0 && (
-        <section className="space-y-3 rounded-2xl border border-amber-500/25 bg-[#091525] p-4">
-          <div className="flex items-center justify-between border-b border-amber-500/20 pb-2">
-            <h2 className="text-sm font-extrabold text-amber-300">
-              مختبر إثرائي (مرجع بصري — خارج فهرس الملزمة)
-            </h2>
-            <span className="text-xs text-amber-400/80">غير محسوب ضمن تجارب الفصول</span>
+      {groupedChapters.map((group) => (
+        <section key={group.chapterId} className="space-y-3">
+          <div className="flex items-center justify-between border-b border-sky-500/20 pb-2">
+            <h2 className="text-sm font-extrabold text-sky-300">{group.title}</h2>
+            <span className="text-xs text-slate-400">
+              {group.items.length} {group.items.length === 1 ? 'نشاط' : 'أنشطة'}
+            </span>
           </div>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{extraExperiments.map(renderCard)}</div>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{group.items.map(renderCard)}</div>
         </section>
-      )}
+      ))}
 
       {/* Experiment Detail Modal */}
       {selectedCard && (

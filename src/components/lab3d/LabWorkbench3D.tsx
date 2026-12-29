@@ -36,7 +36,7 @@ export interface LabSimState {
   // Magnetism
   magnetStrength: number; // 0.3 to 1.5
   showIronFilings: boolean;
-  barrierType: 'none' | 'cardboard' | 'water';
+  barrierType: 'none' | 'hand' | 'cardboard' | 'water';
 
   // Ohm's Law & Circuits
   circuitMode: 'single' | 'series' | 'parallel' | 'short';
@@ -161,6 +161,139 @@ function buildBoxUnit(
     g.add(foot);
   });
 
+  return g;
+}
+
+function createFloatingLabelSprite(
+  text: string,
+  options?: { bg?: string; border?: string; fg?: string; scale?: number }
+): THREE.Sprite {
+  const bg = options?.bg ?? 'rgba(7, 17, 32, 0.88)';
+  const border = options?.border ?? 'rgba(56, 189, 248, 0.72)';
+  const fg = options?.fg ?? '#f8fafc';
+  const scaleFactor = options?.scale ?? 1;
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d')!;
+  const fontSize = 36;
+  ctx.font = `bold ${fontSize}px "Cairo", "Tajawal", system-ui, -apple-system, sans-serif`;
+  const metrics = ctx.measureText(text);
+  const padX = 28;
+  const padY = 16;
+  const w = Math.max(140, Math.ceil(metrics.width + padX * 2));
+  const h = fontSize + padY * 2;
+  canvas.width = w;
+  canvas.height = h;
+
+  // Draw rounded pill badge
+  const r = h / 2;
+  ctx.beginPath();
+  ctx.moveTo(r, 3);
+  ctx.lineTo(w - r, 3);
+  ctx.quadraticCurveTo(w - 3, 3, w - 3, r);
+  ctx.quadraticCurveTo(w - 3, h - 3, w - r, h - 3);
+  ctx.lineTo(r, h - 3);
+  ctx.quadraticCurveTo(3, h - 3, 3, r);
+  ctx.quadraticCurveTo(3, 3, r, 3);
+  ctx.closePath();
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = border;
+  ctx.stroke();
+
+  ctx.font = `bold ${fontSize}px "Cairo", "Tajawal", system-ui, -apple-system, sans-serif`;
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.direction = 'rtl';
+  ctx.fillText(text, w / 2, h / 2 + 2);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+
+  const mat = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  const worldH = 0.42 * scaleFactor;
+  const worldW = worldH * (w / h);
+  sprite.scale.set(worldW, worldH, 1);
+  sprite.renderOrder = 20;
+  return sprite;
+}
+
+function addToolLabel(
+  parent: THREE.Object3D,
+  text: string,
+  x: number,
+  y: number,
+  z: number,
+  options?: { bg?: string; border?: string; fg?: string; scale?: number }
+): THREE.Sprite {
+  const s = createFloatingLabelSprite(text, options);
+  s.position.set(x, y, z);
+  parent.add(s);
+  return s;
+}
+
+function createLemonPeelTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#eab308');
+  grad.addColorStop(0.18, '#facc15');
+  grad.addColorStop(0.5, '#fde047');
+  grad.addColorStop(0.82, '#facc15');
+  grad.addColorStop(1, '#ca8a04');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle citrus dimples/pores
+  for (let i = 0; i < 650; i++) {
+    const px = Math.random() * 256;
+    const py = Math.random() * 256;
+    const rad = 0.8 + Math.random() * 1.8;
+    ctx.fillStyle = Math.random() > 0.45 ? 'rgba(202, 138, 4, 0.24)' : 'rgba(254, 249, 195, 0.35)';
+    ctx.beginPath();
+    ctx.arc(px, py, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createPaperclipMesh(material: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  const pts: THREE.Vector3[] = [];
+  // Elongated double-loop bent paperclip wire
+  const addArc = (cx: number, cy: number, r: number, a0: number, a1: number, segs = 10) => {
+    for (let i = 0; i <= segs; i++) {
+      const a = a0 + ((a1 - a0) * i) / segs;
+      pts.push(new THREE.Vector3(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0));
+    }
+  };
+  pts.push(new THREE.Vector3(-0.075, -0.05, 0));
+  pts.push(new THREE.Vector3(-0.075, 0.16, 0));
+  addArc(0, 0.16, 0.075, Math.PI, 0, 10);
+  pts.push(new THREE.Vector3(0.075, -0.17, 0));
+  addArc(0.01, -0.17, 0.065, 0, -Math.PI, 10);
+  pts.push(new THREE.Vector3(-0.055, 0.09, 0));
+  addArc(0, 0.09, 0.055, Math.PI, 0, 8);
+  pts.push(new THREE.Vector3(0.055, -0.09, 0));
+
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const geo = new THREE.TubeGeometry(curve, 36, 0.014, 6, false);
+  const mesh = new THREE.Mesh(geo, material);
+  g.add(mesh);
   return g;
 }
 
@@ -397,7 +530,13 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
     const dynamicRefs: {
       switchLever?: THREE.Object3D;
       chargeDots?: { mesh: THREE.Mesh; type: 'e' | 'p'; basePos: THREE.Vector3 }[];
-      electronFlow?: { mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3; offset: number; speed: number }[];
+      electronFlow?: {
+        mesh: THREE.Mesh;
+        curve: THREE.CatmullRomCurve3;
+        offset: number;
+        speed: number;
+        cellTag?: 'lemon' | 'voltaic';
+      }[];
       leafLeft?: THREE.Object3D;
       leafRight?: THREE.Object3D;
       rodObj?: THREE.Object3D;
@@ -410,12 +549,22 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       fieldLinesGrp?: THREE.Group;
       compassNeedle?: THREE.Object3D;
       filingsGroup?: THREE.Group;
+      filingsLabel?: THREE.Sprite;
+      magGrp?: THREE.Group;
+      handBarrierGrp?: THREE.Group;
+      paperclipsGrp?: THREE.Group;
+      handFieldLoops?: THREE.Group;
       barrierMesh?: THREE.Mesh;
+      cardboardLabel?: THREE.Sprite;
+      waterLabel?: THREE.Sprite;
+      lemonGrp?: THREE.Group;
+      voltaicGrp?: THREE.Group;
       bulbGlow1?: THREE.MeshStandardMaterial;
       bulbLight1?: THREE.PointLight;
       bulbGlow2?: THREE.MeshStandardMaterial;
       bulbLight2?: THREE.PointLight;
       shortWire?: THREE.Object3D;
+      shortLabel?: THREE.Sprite;
       fuseWire?: THREE.Mesh;
       rotorCoil?: THREE.Object3D;
       fluxRing?: THREE.Mesh;
@@ -448,6 +597,10 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
           } else {
             m.material?.dispose();
           }
+        } else if ((obj as THREE.Sprite).isSprite) {
+          const sp = obj as THREE.Sprite;
+          sp.material?.map?.dispose();
+          sp.material?.dispose();
         }
       });
       group.clear();
@@ -458,7 +611,12 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       });
     };
 
-    const buildFlowParticles = (curve: THREE.CatmullRomCurve3, count = 6, color = 0xfef08a) => {
+    const buildFlowParticles = (
+      curve: THREE.CatmullRomCurve3,
+      count = 6,
+      color = 0xfef08a,
+      cellTag?: 'lemon' | 'voltaic'
+    ) => {
       if (!dynamicRefs.electronFlow) dynamicRefs.electronFlow = [];
       const geo = new THREE.SphereGeometry(0.065, 10, 10);
       const mat = new THREE.MeshStandardMaterial({
@@ -470,7 +628,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       for (let i = 0; i < count; i++) {
         const mesh = new THREE.Mesh(geo, mat);
         appGroup.add(mesh);
-        dynamicRefs.electronFlow.push({ mesh, curve, offset: i / count, speed: 0.35 });
+        dynamicRefs.electronFlow.push({ mesh, curve, offset: i / count, speed: 0.35, cellTag });
       }
     };
 
@@ -496,6 +654,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         screens.push({ ctx: psuScr.ctx, texture: psuScr.texture, kind: 'psu' });
         addBananaJack(psu, -0.6, 0.3, 0.69, 0xef4444);
         addBananaJack(psu, 0.6, 0.3, 0.69, 0x111827);
+        addToolLabel(psu, 'مجهّز جهد مستمر', 0, 1.88, 0);
         appGroup.add(psu);
         draggableObjects.push(psu);
 
@@ -519,6 +678,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         resBox.add(knob);
         addBananaJack(resBox, -0.58, 0.25, 0.59, 0xef4444);
         addBananaJack(resBox, 0.58, 0.25, 0.59, 0x2563eb);
+        addToolLabel(resBox, 'صندوق مقاومة', 0, 1.5, 0);
         appGroup.add(resBox);
         draggableObjects.push(resBox);
 
@@ -537,6 +697,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         screens.push({ ctx: vmScr.ctx, texture: vmScr.texture, kind: 'voltmeter' });
         addBananaJack(vm, -0.62, 0.28, 0.69, 0xef4444);
         addBananaJack(vm, 0.62, 0.28, 0.69, 0x2563eb);
+        addToolLabel(vm, 'فولتميتر رقمي', 0, 1.9, 0);
         appGroup.add(vm);
         draggableObjects.push(vm);
 
@@ -577,6 +738,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         leverPivot.add(blade, handle);
         swBase.add(leverPivot);
         dynamicRefs.switchLever = leverPivot;
+        addToolLabel(swBase, 'مفتاح ثلاثي', 0, 1.48, 0, { scale: 0.9 });
         appGroup.add(swBase);
         draggableObjects.push(swBase);
 
@@ -608,6 +770,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         const vent2 = vent1.clone();
         vent2.rotation.y = Math.PI / 2;
         capGrp.add(vent1, vent2);
+        addToolLabel(capGrp, 'متسعة كهربائية', 0, 2.15, 0);
         appGroup.add(capGrp);
         draggableObjects.push(capGrp);
 
@@ -673,6 +836,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         stand.add(base, post, sphere);
         stand.position.set(0.9, 0, 0);
         addShadowDisc(stand, 2.2, 2.2);
+        addToolLabel(stand, 'كرة معدنية معزولة', 0, 3.45, 0);
         appGroup.add(stand);
         dynamicRefs.sphereObj = stand;
 
@@ -715,6 +879,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         cloth.position.x = -1.35;
         rodGrp.add(cloth);
         rodGrp.position.set(-2.3, 2.15, 0);
+        addToolLabel(rodGrp, 'ساق مشحونة', 0, 0.72, 0, { border: 'rgba(250, 204, 21, 0.8)' });
         appGroup.add(rodGrp);
         dynamicRefs.rodObj = rodGrp;
 
@@ -734,6 +899,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         );
         gndPlate.position.set(3.6, 0.05, 0.2);
         appGroup.add(gndPlate);
+        addToolLabel(appGroup, 'تأريض', 3.6, 0.62, 0.2, { border: 'rgba(16, 185, 129, 0.85)', scale: 0.88 });
       }
 
       // ────────────────────────────────────────────────
@@ -801,17 +967,22 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         esGrp.add(leafL, leafR);
         dynamicRefs.leafLeft = leafL;
         dynamicRefs.leafRight = leafR;
+        addToolLabel(esGrp, 'كشاف كهربائي', 0, 3.62, 0);
+        addToolLabel(esGrp, 'ورقتا ذهب', 1.55, 1.15, 0.2, { border: 'rgba(250, 204, 21, 0.8)', scale: 0.85 });
         appGroup.add(esGrp);
 
         // Approach rod
+        const rodGrp = new THREE.Group();
         const rod = new THREE.Mesh(
           new THREE.CylinderGeometry(0.14, 0.14, 2.2, 20),
           new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.2 })
         );
         rod.rotation.z = Math.PI / 2;
-        rod.position.set(-2.5, 3.65, 0);
-        appGroup.add(rod);
-        dynamicRefs.rodObj = rod;
+        rodGrp.add(rod);
+        addToolLabel(rodGrp, 'ساق مشحونة', 0, 0.52, 0, { scale: 0.88 });
+        rodGrp.position.set(-2.5, 3.65, 0);
+        appGroup.add(rodGrp);
+        dynamicRefs.rodObj = rodGrp;
 
         // Ground wire
         const gw = createCurvedWire(
@@ -821,6 +992,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         );
         appGroup.add(gw);
         dynamicRefs.groundWire = gw;
+        addToolLabel(appGroup, 'سلك تأريض', 2.9, 0.65, 0, { border: 'rgba(16, 185, 129, 0.85)', scale: 0.85 });
       }
 
       // ────────────────────────────────────────────────
@@ -852,7 +1024,9 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         };
 
         const q1 = makeCharge(0xef4444);
+        addToolLabel(q1, 'الشحنة q₁', 0, 2.7, 0, { border: 'rgba(239, 68, 68, 0.85)' });
         const q2 = makeCharge(0x0ea5e9);
+        addToolLabel(q2, 'الشحنة q₂', 0, 2.7, 0, { border: 'rgba(14, 165, 233, 0.85)' });
         appGroup.add(q1, q2);
         dynamicRefs.q1Obj = q1;
         dynamicRefs.q2Obj = q2;
@@ -893,7 +1067,9 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         sLbl.rotation.x = -Math.PI / 2;
         magGrp.add(north, south, nLbl, sLbl);
         addShadowDisc(magGrp, 4.4, 1.8);
+        addToolLabel(magGrp, 'مغناطيس ساق', 0, 1.12, 0);
         appGroup.add(magGrp);
+        dynamicRefs.magGrp = magGrp;
 
         // Dipole magnetic field loops
         const loops = new THREE.Group();
@@ -914,6 +1090,135 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         appGroup.add(loops);
         dynamicRefs.fieldLinesGrp = loops;
 
+        // Vertical magnetic field loops penetrating through the human hand (for ch2_field_through_body)
+        const handLoops = new THREE.Group();
+        for (let i = -2; i <= 2; i++) {
+          const pts: THREE.Vector3[] = [];
+          for (let s = 0; s <= 24; s++) {
+            const t = s / 24;
+            const y = 2.15 - t * 1.65;
+            const bulge = Math.sin(t * Math.PI) * 0.38;
+            pts.push(new THREE.Vector3(i * 0.62 + (i >= 0 ? bulge : -bulge), y, Math.sin(t * Math.PI) * 0.2));
+          }
+          const g = new THREE.BufferGeometry().setFromPoints(pts);
+          const mat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 });
+          handLoops.add(new THREE.Line(g, mat));
+        }
+        handLoops.visible = false;
+        appGroup.add(handLoops);
+        dynamicRefs.handFieldLoops = handLoops;
+
+        // Realistic 3D Human Hand Barrier (palm + wrist + cuff + 4 curved fingers + thumb)
+        const handGrp = new THREE.Group();
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b593, roughness: 0.68, metalness: 0.02 });
+        const nailMat = new THREE.MeshStandardMaterial({ color: 0xfde8dc, roughness: 0.38, metalness: 0.05 });
+        const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.86, metalness: 0.05 });
+
+        // Palm body (slightly arched, horizontal, palm facing down toward paperclips)
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.36, 1.95), skinMat);
+        palm.position.set(0.1, 1.62, 0);
+        palm.castShadow = true;
+        palm.receiveShadow = true;
+        handGrp.add(palm);
+
+        // Rounded palm edge cushions
+        const palmFront = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.48, 16), skinMat);
+        palmFront.rotation.z = Math.PI / 2;
+        palmFront.position.set(0.1, 1.62, 0.96);
+        const palmBack = palmFront.clone();
+        palmBack.position.z = -0.96;
+        handGrp.add(palmFront, palmBack);
+
+        // Wrist & Sleeve cuff entering from right side
+        const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.62, 1.45, 20), skinMat);
+        wrist.rotation.z = Math.PI / 2;
+        wrist.scale.set(0.58, 1, 1.15);
+        wrist.position.set(1.9, 1.68, 0);
+        wrist.castShadow = true;
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 1.05, 20), sleeveMat);
+        cuff.rotation.z = Math.PI / 2;
+        cuff.scale.set(0.65, 1, 1.2);
+        cuff.position.set(2.95, 1.72, 0);
+        cuff.castShadow = true;
+        handGrp.add(wrist, cuff);
+
+        // Four slightly curved fingers extending left
+        const fingerSpecs = [
+          { z: -0.68, len: 1.05, r: 0.155 }, // pinky
+          { z: -0.24, len: 1.32, r: 0.17 },  // ring
+          { z: 0.22, len: 1.42, r: 0.175 },  // middle
+          { z: 0.68, len: 1.26, r: 0.17 },   // index
+        ];
+        fingerSpecs.forEach((fs) => {
+          const f1 = new THREE.Mesh(new THREE.CapsuleGeometry(fs.r, fs.len * 0.56, 6, 12), skinMat);
+          f1.rotation.z = Math.PI / 2 + 0.08;
+          f1.position.set(-1.12 - fs.len * 0.24, 1.6, fs.z);
+          f1.castShadow = true;
+          const f2 = new THREE.Mesh(new THREE.CapsuleGeometry(fs.r * 0.88, fs.len * 0.4, 6, 12), skinMat);
+          f2.rotation.z = Math.PI / 2 + 0.24;
+          f2.position.set(-1.12 - fs.len * 0.68, 1.48, fs.z);
+          f2.castShadow = true;
+          const nail = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, fs.r * 1.1), nailMat);
+          nail.position.set(-1.12 - fs.len * 0.82, 1.56, fs.z);
+          handGrp.add(f1, f2, nail);
+        });
+
+        // Thumb angled outward on front side (+Z)
+        const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.85, 6, 12), skinMat);
+        thumb.rotation.set(0.32, 0.45, Math.PI / 2 + 0.14);
+        thumb.position.set(-0.35, 1.54, 1.32);
+        thumb.castShadow = true;
+        handGrp.add(thumb);
+
+        addToolLabel(handGrp, 'يد الإنسان (حاجز)', 1.95, 2.38, 0, {
+          bg: 'rgba(120, 53, 15, 0.9)',
+          border: 'rgba(251, 191, 36, 0.85)',
+        });
+        handGrp.visible = false;
+        appGroup.add(handGrp);
+        dynamicRefs.handBarrierGrp = handGrp;
+
+        // Steel paperclips attracted underneath the palm (Figure 18, p40)
+        const clipsGrp = new THREE.Group();
+        const clipMat = new THREE.MeshStandardMaterial({
+          color: 0xdbeafe,
+          metalness: 0.94,
+          roughness: 0.18,
+        });
+        const clipPositions: [number, number, number, number, number][] = [
+          [-1.05, 1.24, -0.15, 0.1, 0.4],
+          [-0.85, 0.92, 0.12, -0.2, -0.6],
+          [-0.65, 1.22, 0.35, 0.25, 0.9],
+          [-0.55, 0.68, -0.08, -0.1, 0.2],
+          [-0.35, 1.24, -0.32, 0.15, 1.1],
+          [-0.15, 0.95, 0.05, -0.15, -0.4],
+          [0.05, 1.25, 0.28, 0.2, 0.7],
+          [0.12, 0.62, -0.18, 0.08, 1.5],
+          [0.28, 1.22, -0.25, -0.2, 0.3],
+          [0.48, 0.92, 0.15, 0.18, -0.8],
+          [0.65, 1.24, 0.02, -0.12, 0.5],
+          [0.85, 1.18, -0.32, 0.22, 1.2],
+          [0.75, 0.72, 0.22, -0.14, -0.5],
+          [-0.25, 0.42, 0.04, 0.15, 0.8],
+          [0.32, 0.4, -0.05, -0.12, -0.3],
+          [1.02, 1.21, 0.2, 0.16, 0.6],
+        ];
+        clipPositions.forEach(([x, y, z, rz, ry]) => {
+          const cp = createPaperclipMesh(clipMat);
+          cp.position.set(x, y, z);
+          cp.rotation.set(0.12, ry, rz);
+          cp.scale.setScalar(1.18);
+          cp.userData.baseY = y;
+          clipsGrp.add(cp);
+        });
+        addToolLabel(clipsGrp, 'مثبتات ورق فولاذية', 0, 0.12, 1.05, {
+          border: 'rgba(148, 163, 184, 0.85)',
+          scale: 0.9,
+        });
+        clipsGrp.visible = false;
+        appGroup.add(clipsGrp);
+        dynamicRefs.paperclipsGrp = clipsGrp;
+
         // Iron filings particles
         const fGrp = new THREE.Group();
         const filingGeo = new THREE.BoxGeometry(0.18, 0.025, 0.03);
@@ -933,6 +1238,11 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
             fGrp.add(m);
           }
         }
+        const filingsLbl = addToolLabel(fGrp, 'برادة حديد', -3.0, 0.52, -1.6, {
+          border: 'rgba(148, 163, 184, 0.8)',
+          scale: 0.85,
+        });
+        dynamicRefs.filingsLabel = filingsLbl;
         appGroup.add(fGrp);
         dynamicRefs.filingsGroup = fGrp;
 
@@ -952,6 +1262,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         sTip.position.x = -0.18;
         needle.add(nTip, sTip);
         appGroup.add(cBase, needle);
+        addToolLabel(appGroup, 'بوصلة', 0, 0.65, 1.9, { scale: 0.82 });
         dynamicRefs.compassNeedle = needle;
 
         // Optional barrier (cardboard or water tank)
@@ -963,6 +1274,20 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         barrier.visible = false;
         appGroup.add(barrier);
         dynamicRefs.barrierMesh = barrier;
+
+        const cbLbl = addToolLabel(appGroup, 'حاجز: كارتون', 0, 2.02, 0.9, {
+          bg: 'rgba(120, 53, 15, 0.9)',
+          border: 'rgba(245, 158, 11, 0.85)',
+        });
+        cbLbl.visible = false;
+        dynamicRefs.cardboardLabel = cbLbl;
+
+        const wLbl = addToolLabel(appGroup, 'حاجز: ماء', 0, 2.02, 0.9, {
+          bg: 'rgba(12, 74, 110, 0.9)',
+          border: 'rgba(56, 189, 248, 0.85)',
+        });
+        wLbl.visible = false;
+        dynamicRefs.waterLabel = wLbl;
       }
 
       // ────────────────────────────────────────────────
@@ -977,6 +1302,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         pm.position.set(0, 0.86, 0.64);
         psu.add(pm);
         screens.push({ ctx: psuScr.ctx, texture: psuScr.texture, kind: 'psu' });
+        addToolLabel(psu, 'بطارية / مجهّز جهد', 0, 1.82, 0);
         appGroup.add(psu);
 
         // Ammeter (top center)
@@ -987,6 +1313,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         am.position.set(0, 0.72, 0.56);
         amm.add(am);
         screens.push({ ctx: ammScr.ctx, texture: ammScr.texture, kind: 'ammeter' });
+        addToolLabel(amm, 'أميتر (توالي)', 0, 1.62, 0, { border: 'rgba(251, 191, 36, 0.85)' });
         appGroup.add(amm);
 
         // Voltmeter (right)
@@ -997,6 +1324,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         vmm.position.set(0, 0.76, 0.56);
         vm.add(vmm);
         screens.push({ ctx: vmScr.ctx, texture: vmScr.texture, kind: 'voltmeter' });
+        addToolLabel(vm, 'فولتميتر (توازي)', 0, 1.68, 0);
         appGroup.add(vm);
 
         // Two Glowing Bulbs / Resistors on sockets
@@ -1027,6 +1355,8 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
 
         const b1 = makeBulb(-0.6, 1.15);
         const b2 = makeBulb(1.15, 1.15);
+        addToolLabel(appGroup, 'مصباح 1 (R₁)', -0.6, 1.62, 1.15, { scale: 0.85 });
+        addToolLabel(appGroup, 'مصباح 2 (R₂)', 1.15, 1.62, 1.15, { scale: 0.85 });
         dynamicRefs.bulbGlow1 = b1.mat;
         dynamicRefs.bulbLight1 = b1.light;
         dynamicRefs.bulbGlow2 = b2.mat;
@@ -1065,50 +1395,203 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         sw.visible = false;
         appGroup.add(sw);
         dynamicRefs.shortWire = sw;
+        const swLbl = addToolLabel(appGroup, 'سلك قصر', -0.6, 0.6, 2.15, {
+          bg: 'rgba(127, 29, 29, 0.92)',
+          border: 'rgba(239, 68, 68, 0.9)',
+          scale: 0.82,
+        });
+        swLbl.visible = false;
+        dynamicRefs.shortLabel = swLbl;
       }
 
       // ────────────────────────────────────────────────
       // 7. LEMON BATTERY & SIMPLE VOLTAIC CELL
       // ────────────────────────────────────────────────
       else if (mode === 'battery_lemon_cell') {
-        // Glass beaker / Lemon
+        // ─── A) Authentic 3D Lemon Battery (Figure 2, p81) ───
+        const lemonGrp = new THREE.Group();
+        lemonGrp.position.set(-1.35, 0, 0);
+        addShadowDisc(lemonGrp, 2.8, 1.9);
+
+        // Lathe profile for organic citrus lemon shape with pinched tips
+        const lemonProfile: THREE.Vector2[] = [];
+        for (let i = 0; i <= 24; i++) {
+          const t = i / 24; // 0 = bottom tip, 1 = top tip
+          const angle = t * Math.PI;
+          const sinA = Math.sin(angle);
+          const nipple = Math.pow(Math.max(0, 1 - Math.abs(t - 0.5) * 2), 6) * 0; // base smooth
+          const pinch = t < 0.08 || t > 0.92 ? 0.14 * Math.sin(Math.min(t, 1 - t) / 0.08 * (Math.PI / 2)) : 0;
+          const r = Math.max(0.015, Math.pow(sinA, 0.78) * 0.86 + pinch * 0.15 + nipple);
+          const y = (t - 0.5) * 2.55;
+          lemonProfile.push(new THREE.Vector2(r, y));
+        }
+        const lemonGeo = new THREE.LatheGeometry(lemonProfile, 36);
+        const lemonTex = createLemonPeelTexture();
+        const lemonMat = new THREE.MeshStandardMaterial({
+          map: lemonTex,
+          color: 0xfef08a,
+          roughness: 0.56,
+          metalness: 0.02,
+          bumpMap: lemonTex,
+          bumpScale: 0.035,
+        });
+        const lemonBody = new THREE.Mesh(lemonGeo, lemonMat);
+        lemonBody.rotation.z = Math.PI / 2;
+        lemonBody.position.y = 0.86;
+        lemonBody.castShadow = true;
+        lemonBody.receiveShadow = true;
+        lemonGrp.add(lemonBody);
+
+        // Small woody citrus stem & two glossy green leaves on the right tip
+        const stem = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.06, 0.28, 10),
+          new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.85 })
+        );
+        stem.position.set(1.28, 0.92, 0);
+        stem.rotation.z = -Math.PI / 2.2;
+        lemonGrp.add(stem);
+
+        const leafShape = new THREE.Shape();
+        leafShape.moveTo(0, 0);
+        leafShape.quadraticCurveTo(0.28, 0.26, 0.65, 0.02);
+        leafShape.quadraticCurveTo(0.28, -0.22, 0, 0);
+        const leafGeo = new THREE.ShapeGeometry(leafShape, 12);
+        const leafMat = new THREE.MeshStandardMaterial({
+          color: 0x16a34a,
+          roughness: 0.45,
+          metalness: 0.05,
+          side: THREE.DoubleSide,
+        });
+        const leaf1 = new THREE.Mesh(leafGeo, leafMat);
+        leaf1.position.set(1.3, 0.96, 0.02);
+        leaf1.rotation.set(-0.55, 0.35, 0.62);
+        const leaf2 = new THREE.Mesh(leafGeo, leafMat);
+        leaf2.position.set(1.3, 0.94, -0.02);
+        leaf2.rotation.set(0.45, -0.45, 0.95);
+        leaf2.scale.setScalar(0.75);
+        lemonGrp.add(leaf1, leaf2);
+
+        // Copper strip / plate (+) inserted into left half of lemon
+        const lemonCu = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 1.15, 0.07),
+          new THREE.MeshStandardMaterial({ color: 0xc2410c, metalness: 0.92, roughness: 0.22 })
+        );
+        lemonCu.position.set(-0.48, 1.55, 0.02);
+        lemonCu.rotation.z = 0.14;
+        lemonCu.castShadow = true;
+        lemonGrp.add(lemonCu);
+
+        // Galvanized zinc-iron nail (−) with flat circular head inserted into right half
+        const nailMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.94, roughness: 0.2 });
+        const nailShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.032, 1.18, 16), nailMat);
+        nailShaft.position.set(0.5, 1.52, 0.02);
+        nailShaft.rotation.z = -0.14;
+        nailShaft.castShadow = true;
+        const nailHead = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 18), nailMat);
+        nailHead.position.set(0.58, 2.08, 0.02);
+        nailHead.rotation.z = -0.14;
+        lemonGrp.add(nailShaft, nailHead);
+
+        // Curved red (+) and blue (−) jumper wires from lemon electrodes to galvanometer
+        const lp1 = [
+          new THREE.Vector3(-0.56, 2.06, 0.02),
+          new THREE.Vector3(1.15, 2.55, -0.45),
+          new THREE.Vector3(2.95, 0.6, 0.6),
+        ];
+        const lp2 = [
+          new THREE.Vector3(0.58, 2.06, 0.02),
+          new THREE.Vector3(1.85, 1.95, 0.72),
+          new THREE.Vector3(4.15, 0.6, 0.6),
+        ];
+        lemonGrp.add(createCurvedWire(lp1, 0xef4444, 0.044));
+        lemonGrp.add(createCurvedWire(lp2, 0x2563eb, 0.044));
+
+        // Labels for lemon cell
+        addToolLabel(lemonGrp, 'حبة ليمون حامض', 0, 0.15, 1.25, {
+          bg: 'rgba(113, 63, 18, 0.92)',
+          border: 'rgba(250, 204, 21, 0.9)',
+        });
+        addToolLabel(lemonGrp, 'نحاس Cu (+)', -0.78, 2.52, 0.05, {
+          bg: 'rgba(124, 45, 18, 0.92)',
+          border: 'rgba(249, 115, 22, 0.9)',
+          scale: 0.85,
+        });
+        addToolLabel(lemonGrp, 'مسمار خارصين Zn (−)', 0.78, 2.52, 0.05, {
+          border: 'rgba(148, 163, 184, 0.9)',
+          scale: 0.85,
+        });
+
+        appGroup.add(lemonGrp);
+        dynamicRefs.lemonGrp = lemonGrp;
+
+        // Global curves for animated lemon electrons
+        const lp2World = lp2.map((pt) => pt.clone().add(lemonGrp.position));
+        buildFlowParticles(new THREE.CatmullRomCurve3(lp2World), 5, 0xfde047, 'lemon');
+
+        // ─── B) Simple Voltaic Cell (Glass Beaker + H₂SO₄, Figure 3, p82) ───
+        const voltaicGrp = new THREE.Group();
+        addShadowDisc(voltaicGrp, 2.6, 2.6);
+        voltaicGrp.position.set(-1.3, 0, 0);
         const beaker = new THREE.Mesh(
           new THREE.CylinderGeometry(1.1, 1.0, 2.0, 32),
           new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.32, roughness: 0.08, depthWrite: false })
         );
-        beaker.position.set(-1.3, 1.0, 0);
+        beaker.position.set(0, 1.0, 0);
         const liquid = new THREE.Mesh(
           new THREE.CylinderGeometry(0.98, 0.94, 1.35, 32),
           new THREE.MeshStandardMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.52, roughness: 0.12 })
         );
-        liquid.position.set(-1.3, 0.72, 0);
+        liquid.position.set(0, 0.72, 0);
         const cu = new THREE.Mesh(
           new THREE.BoxGeometry(0.28, 2.2, 0.08),
           new THREE.MeshStandardMaterial({ color: 0xc2410c, metalness: 0.9, roughness: 0.24 })
         );
-        cu.position.set(-1.78, 1.35, 0);
+        cu.position.set(-0.48, 1.35, 0);
         const zn = new THREE.Mesh(
           new THREE.BoxGeometry(0.28, 2.2, 0.08),
           new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.28 })
         );
-        zn.position.set(-0.82, 1.35, 0);
-        appGroup.add(beaker, liquid, cu, zn);
+        zn.position.set(0.48, 1.35, 0);
+        voltaicGrp.add(beaker, liquid, cu, zn);
 
-        // Galvanometer
+        const vp1 = [new THREE.Vector3(-0.48, 2.35, 0), new THREE.Vector3(1.5, 2.55, -0.4), new THREE.Vector3(2.9, 0.6, 0.6)];
+        const vp2 = [new THREE.Vector3(0.48, 2.35, 0), new THREE.Vector3(1.8, 1.9, 0.7), new THREE.Vector3(4.1, 0.6, 0.6)];
+        voltaicGrp.add(createCurvedWire(vp1, 0xef4444, 0.044));
+        voltaicGrp.add(createCurvedWire(vp2, 0x2563eb, 0.044));
+
+        addToolLabel(voltaicGrp, 'حامض كبريتيك H₂SO₄', 0, 0.2, 1.35, {
+          bg: 'rgba(12, 74, 110, 0.9)',
+          border: 'rgba(56, 189, 248, 0.9)',
+        });
+        addToolLabel(voltaicGrp, 'صفيحة نحاس Cu (+)', -0.78, 2.85, 0, {
+          bg: 'rgba(124, 45, 18, 0.92)',
+          border: 'rgba(249, 115, 22, 0.9)',
+          scale: 0.85,
+        });
+        addToolLabel(voltaicGrp, 'صفيحة خارصين Zn (−)', 0.78, 2.85, 0, {
+          border: 'rgba(148, 163, 184, 0.9)',
+          scale: 0.85,
+        });
+
+        voltaicGrp.visible = st.cellType === 'voltaic';
+        lemonGrp.visible = st.cellType === 'lemon';
+        appGroup.add(voltaicGrp);
+        dynamicRefs.voltaicGrp = voltaicGrp;
+
+        const vp2World = vp2.map((pt) => pt.clone().add(voltaicGrp.position));
+        buildFlowParticles(new THREE.CatmullRomCurve3(vp2World), 5, 0xfde047, 'voltaic');
+
+        // Shared Galvanometer
         const galv = buildBoxUnit(2.3, 1.5, 1.25, 0x1e2d44, 0x0f172a);
         galv.position.set(2.2, 0, 0);
+        addShadowDisc(galv, 2.8, 1.7);
         const gScr = createDigitalScreenCanvas();
         const gm = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.75), new THREE.MeshBasicMaterial({ map: gScr.texture }));
         gm.position.set(0, 0.92, 0.64);
         galv.add(gm);
         screens.push({ ctx: gScr.ctx, texture: gScr.texture, kind: 'galv' });
+        addToolLabel(galv, 'كلفانوميتر / ملي أميتر', 0, 1.98, 0, { border: 'rgba(52, 211, 153, 0.85)' });
         appGroup.add(galv);
-
-        const p1 = [new THREE.Vector3(-1.78, 2.35, 0), new THREE.Vector3(0.2, 2.55, -0.4), new THREE.Vector3(1.6, 0.6, 0.6)];
-        const p2 = [new THREE.Vector3(-0.82, 2.35, 0), new THREE.Vector3(0.5, 1.9, 0.7), new THREE.Vector3(2.8, 0.6, 0.6)];
-        appGroup.add(createCurvedWire(p1, 0xef4444, 0.044));
-        appGroup.add(createCurvedWire(p2, 0x2563eb, 0.044));
-        buildFlowParticles(new THREE.CatmullRomCurve3(p2), 5, 0xfde047);
       }
 
       // ────────────────────────────────────────────────
@@ -1122,6 +1605,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         m.position.set(0, 1.05, 0.59);
         panel.add(m);
         screens.push({ ctx: scr.ctx, texture: scr.texture, kind: 'power' });
+        addToolLabel(panel, 'مصدر 220V AC', 0, 2.15, 0, { border: 'rgba(250, 204, 21, 0.85)' });
         appGroup.add(panel);
 
         // Glass Fuse holder in center
@@ -1140,12 +1624,14 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         fuseWire.rotation.z = Math.PI / 2;
         fuseWire.position.y = 0.85;
         fBase.add(glassTube, fuseWire);
+        addToolLabel(fBase, 'فاصم أمان (توالي)', 0, 1.5, 0, { border: 'rgba(251, 191, 36, 0.85)' });
         dynamicRefs.fuseWire = fuseWire;
         appGroup.add(fBase);
 
         // Load block right
         const load = buildBoxUnit(2.1, 1.25, 1.3, 0x0f2544, 0x38bdf8);
         load.position.set(3.0, 0, 0);
+        addToolLabel(load, 'أجهزة منزلية (توازي)', 0, 1.72, 0);
         appGroup.add(load);
 
         const lw = [new THREE.Vector3(-1.35, 0.55, 0), new THREE.Vector3(-0.75, 0.85, 0)];
@@ -1193,6 +1679,8 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         sTip.position.x = -0.24;
         needle.add(nTip, sTip);
         appGroup.add(cBase, needle);
+        addToolLabel(appGroup, 'ملف لولبي + قلب حديد', -0.5, 2.22, 0, { border: 'rgba(245, 158, 11, 0.85)' });
+        addToolLabel(appGroup, 'إبرة بوصلة', -0.5, 0.72, 1.65, { scale: 0.85 });
         dynamicRefs.compassNeedle = needle;
 
         const flGrp = new THREE.Group();
@@ -1242,7 +1730,11 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         const oscM = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.05), new THREE.MeshBasicMaterial({ map: oscC.texture }));
         oscM.position.set(0, 0.95, 0.52);
         oscBox.add(oscM);
+        addToolLabel(oscBox, 'راسم إشارة', 0, 2.02, 0, { border: 'rgba(52, 211, 153, 0.85)' });
         appGroup.add(oscBox);
+        addToolLabel(appGroup, 'قطب شمالي N', -2.3, 2.2, 0, { border: 'rgba(239, 68, 68, 0.85)', scale: 0.85 });
+        addToolLabel(appGroup, 'ملف دوّار', -0.5, 2.38, 0, { border: 'rgba(250, 204, 21, 0.85)', scale: 0.85 });
+        addToolLabel(appGroup, 'قطب جنوبي S', 1.3, 2.2, 0, { border: 'rgba(37, 99, 235, 0.85)', scale: 0.85 });
         dynamicRefs.oscCanvas = oscC;
       }
 
@@ -1294,6 +1786,10 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 20), bulbMat);
         bulb.position.set(3.2, 1.75, 0);
         appGroup.add(bulb);
+        addToolLabel(appGroup, 'ملف ابتدائي (N₁)', -1.91, 2.95, 0, { border: 'rgba(249, 115, 22, 0.85)', scale: 0.85 });
+        addToolLabel(appGroup, 'قلب حديد مغلق', -0.5, 2.95, 0, { border: 'rgba(148, 163, 184, 0.85)', scale: 0.85 });
+        addToolLabel(appGroup, 'ملف ثانوي (N₂)', 0.91, 2.95, 0, { scale: 0.85 });
+        addToolLabel(appGroup, 'مصباح حمل / V₂', 3.2, 2.52, 0, { border: 'rgba(250, 204, 21, 0.85)', scale: 0.88 });
         dynamicRefs.bulbGlow1 = bulbMat;
       }
 
@@ -1340,6 +1836,9 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
           wheel.add(pad);
         }
         appGroup.add(wheel);
+        addToolLabel(appGroup, 'لوح شمسي', -2.6, 2.25, 0);
+        addToolLabel(appGroup, 'توربين رياح', 0.4, 4.45, -0.05);
+        addToolLabel(appGroup, 'عجلة مائية', 3.1, 2.35, 0);
         dynamicRefs.hydroWheel = wheel;
       }
 
@@ -1385,6 +1884,9 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
           new THREE.LineBasicMaterial({ color: 0xf97316 })
         );
         appGroup.add(waveLine);
+        addToolLabel(appGroup, 'سطح الأرض', -2.9, 0.8, 0.8, { border: 'rgba(20, 184, 166, 0.85)', scale: 0.85 });
+        addToolLabel(appGroup, 'الطبقات الجوية', 0, 3.55, 0);
+        addToolLabel(appGroup, 'مسبار / قمر صناعي', 0, 1.45, 2.0, { border: 'rgba(250, 204, 21, 0.85)', scale: 0.85 });
         dynamicRefs.waveArc = waveLine;
       }
     };
@@ -1578,7 +2080,8 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         }
 
         dynamicRefs.electronFlow.forEach((ef) => {
-          ef.mesh.visible = Math.abs(speedScale) > 0.02;
+          const matchesCell = mode !== 'battery_lemon_cell' || !ef.cellTag || ef.cellTag === st.cellType;
+          ef.mesh.visible = matchesCell && Math.abs(speedScale) > 0.02;
           if (ef.mesh.visible) {
             ef.offset = (ef.offset + dt * ef.speed * speedScale + 10) % 1;
             ef.curve.getPointAt(ef.offset, _v);
@@ -1634,15 +2137,45 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       }
 
       if (mode === 'magnetism_field') {
-        if (dynamicRefs.filingsGroup) dynamicRefs.filingsGroup.visible = st.showIronFilings;
+        const isHand = st.barrierType === 'hand';
+        if (dynamicRefs.handBarrierGrp) dynamicRefs.handBarrierGrp.visible = isHand;
+        if (dynamicRefs.paperclipsGrp) {
+          dynamicRefs.paperclipsGrp.visible = isHand;
+          if (isHand) {
+            const strengthFactor = THREE.MathUtils.clamp((st.magnetStrength - 0.3) / 1.2, 0.15, 1.0);
+            dynamicRefs.paperclipsGrp.children.forEach((child, idx) => {
+              if ((child as THREE.Sprite).isSprite) return;
+              const baseY = (child.userData.baseY as number) ?? 1.0;
+              const liftOffset = (1 - strengthFactor) * -0.18;
+              child.position.y = baseY + liftOffset + Math.sin(elapsed * 2.1 + idx * 0.7) * 0.018;
+              child.rotation.z += Math.sin(elapsed * 1.4 + idx) * 0.0005;
+            });
+          }
+        }
+        if (dynamicRefs.handFieldLoops) {
+          dynamicRefs.handFieldLoops.visible = isHand;
+          dynamicRefs.handFieldLoops.scale.setScalar(0.9 + (st.magnetStrength - 0.8) * 0.15);
+        }
+        if (dynamicRefs.magGrp) {
+          const targetY = isHand ? 1.72 : 0;
+          dynamicRefs.magGrp.position.y = THREE.MathUtils.damp(dynamicRefs.magGrp.position.y, targetY, 8, dt);
+        }
+        if (dynamicRefs.filingsGroup) {
+          dynamicRefs.filingsGroup.visible = st.showIronFilings && !isHand;
+        }
+        if (dynamicRefs.filingsLabel) {
+          dynamicRefs.filingsLabel.visible = st.showIronFilings && !isHand;
+        }
         if (dynamicRefs.fieldLinesGrp) {
+          dynamicRefs.fieldLinesGrp.visible = !isHand;
           dynamicRefs.fieldLinesGrp.scale.setScalar(0.82 + st.magnetStrength * 0.22);
         }
         if (dynamicRefs.compassNeedle) {
           dynamicRefs.compassNeedle.rotation.y = Math.sin(elapsed * 1.4) * 0.05;
         }
         if (dynamicRefs.barrierMesh) {
-          dynamicRefs.barrierMesh.visible = st.barrierType !== 'none';
+          const showPanel = st.barrierType === 'cardboard' || st.barrierType === 'water';
+          dynamicRefs.barrierMesh.visible = showPanel;
           const mat = dynamicRefs.barrierMesh.material as THREE.MeshStandardMaterial;
           if (st.barrierType === 'water') {
             mat.color.setHex(0x0ea5e9);
@@ -1652,6 +2185,13 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
             mat.opacity = 0.88;
           }
         }
+        if (dynamicRefs.cardboardLabel) dynamicRefs.cardboardLabel.visible = st.barrierType === 'cardboard';
+        if (dynamicRefs.waterLabel) dynamicRefs.waterLabel.visible = st.barrierType === 'water';
+      }
+
+      if (mode === 'battery_lemon_cell') {
+        if (dynamicRefs.lemonGrp) dynamicRefs.lemonGrp.visible = st.cellType === 'lemon';
+        if (dynamicRefs.voltaicGrp) dynamicRefs.voltaicGrp.visible = st.cellType === 'voltaic';
       }
 
       if (mode === 'circuit_ohms_law' && dynamicRefs.bulbGlow1 && dynamicRefs.bulbGlow2) {
@@ -1674,6 +2214,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         if (dynamicRefs.bulbLight1) dynamicRefs.bulbLight1.intensity = b1Int * 1.5;
         if (dynamicRefs.bulbLight2) dynamicRefs.bulbLight2.intensity = b2Int * 1.5;
         if (dynamicRefs.shortWire) dynamicRefs.shortWire.visible = st.circuitMode === 'short';
+        if (dynamicRefs.shortLabel) dynamicRefs.shortLabel.visible = st.circuitMode === 'short';
       }
 
       if (mode === 'power_safety_lab' && dynamicRefs.fuseWire) {
