@@ -153,27 +153,27 @@ const ACTIVITY_PRESETS: Record<string, Partial<LabSimState>> = {
   g6_rc_charge: { rcVoltage: 12, rcResistanceKOhm: 4, rcCapacitanceUf: 470, rcSwitch: 'charge', rcVc: 0 },
   g6_rc_discharge: { rcVoltage: 12, rcResistanceKOhm: 4, rcCapacitanceUf: 470, rcSwitch: 'discharge', rcVc: 12 },
   g6_faraday_induction: { genType: 'ac', genSpeedRpm: 160, isRunning: true },
-  g6_eddy_currents: { magnetStrength: 1.4, barrierType: 'cardboard', showIronFilings: false },
-  g6_self_induction: { emCurrentA: 4.0, emTurns: 140, emReversed: false },
-  g6_ac_xl_freq: { trSourceType: 'ac', trV1: 220, trN1: 400, trN2: 400, isRunning: true },
-  g6_ac_xl_inductance: { trSourceType: 'ac', trV1: 220, trN1: 500, trN2: 800, isRunning: true },
+  g6_eddy_currents: { eddyPlateType: 'solid', magnetStrength: 1.4, isRunning: true },
+  g6_self_induction: { switchClosed: true, isRunning: true },
+  g6_ac_xl_freq: { acFreqHz: 50, inductorCoreIn: false, isRunning: true },
+  g6_ac_xl_inductance: { acFreqHz: 50, inductorCoreIn: true, isRunning: true },
   g6_ac_xc_freq: { rcVoltage: 12, rcResistanceKOhm: 2, rcCapacitanceUf: 330, rcSwitch: 'charge' },
   g6_ac_xc_cap: { rcVoltage: 12, rcResistanceKOhm: 2, rcCapacitanceUf: 680, rcSwitch: 'charge' },
-  g6_hertz_waves: { altitudeKm: 200, waveType: 'microwave' },
-  g6_wave_interference: { altitudeKm: 120, waveType: 'sky' },
-  g6_young_slits: { altitudeKm: 150, waveType: 'sky' },
-  g6_diffraction: { altitudeKm: 140, waveType: 'sky' },
-  g6_wave_polarization: { altitudeKm: 100, waveType: 'ground' },
-  g6_polarization: { energySource: 'solar', sunIntensity: 90, isRunning: true },
-  g6_polarizer_intensity: { energySource: 'solar', sunIntensity: 65, isRunning: true },
-  g6_brewster: { energySource: 'solar', sunIntensity: 80, isRunning: true },
-  g6_photoelectric: { energySource: 'solar', sunIntensity: 95, isRunning: true },
-  g6_heisenberg: { altitudeKm: 450, waveType: 'microwave' },
-  g6_pn_diode: { circuitMode: 'single', circuitVoltage: 6, r1Ohm: 4 },
-  g6_transistor: { circuitMode: 'parallel', circuitVoltage: 9, r1Ohm: 4, r2Ohm: 8 },
-  g6_atomic_spectra: { energySource: 'solar', sunIntensity: 100, isRunning: true },
-  g6_laser_principle: { energySource: 'solar', sunIntensity: 100, isRunning: true },
-  g6_nuclear_decay: { cellType: 'voltaic', acidConcentration: 0.95, isRunning: true },
+  g6_hertz_waves: { opticsAngleDeg: 0, isRunning: true },
+  g6_wave_interference: { opticsWavelengthNm: 580, opticsSlitMm: 0.5, isRunning: true },
+  g6_young_slits: { opticsWavelengthNm: 632, opticsSlitMm: 0.4, isRunning: true },
+  g6_diffraction: { opticsWavelengthNm: 532, opticsSlitMm: 0.3, isRunning: true },
+  g6_wave_polarization: { opticsAngleDeg: 0, opticsWavelengthNm: 589, isRunning: true },
+  g6_polarization: { opticsAngleDeg: 30, opticsWavelengthNm: 589, isRunning: true },
+  g6_polarizer_intensity: { opticsAngleDeg: 45, opticsWavelengthNm: 589, isRunning: true },
+  g6_brewster: { opticsAngleDeg: 56, opticsWavelengthNm: 589, isRunning: true },
+  g6_photoelectric: { opticsWavelengthNm: 360, stoppingVoltage: 0.5, sunIntensity: 90, isRunning: true },
+  g6_heisenberg: { opticsWavelengthNm: 480, opticsSlitMm: 0.4, isRunning: true },
+  g6_pn_diode: { diodeBias: 'forward', isRunning: true },
+  g6_transistor: { transistorIbUa: 40, isRunning: true },
+  g6_atomic_spectra: { laserPumpPct: 80, isRunning: true },
+  g6_laser_principle: { laserPumpPct: 85, isRunning: true },
+  g6_nuclear_decay: { radiationShield: 'none', isRunning: true },
 };
 
 function getActivityPreset(expId: string): LabSimState {
@@ -501,6 +501,175 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
         sub1Value: activeExp.pageBook ? `ص ${activeExp.pageBook}` : 'الفصل 6',
         sub2Label: 'الحالة',
         sub2Value: simState.isRunning ? 'يولّد' : 'متوقف',
+      };
+    }
+    if (m === 'g6_eddy_currents') {
+      return {
+        status: simState.eddyPlateType === 'solid' ? 'كبح فوري (صماء)' : 'تأرجح حر (مشطية)',
+        mainLabel: 'نوع الصفيحة',
+        mainValue: simState.eddyPlateType === 'solid' ? 'صماء كاملة' : 'مقطّعة مشطية',
+        sub1Label: 'قوة المغناطيس',
+        sub1Value: `${simState.magnetStrength.toFixed(1)}×`,
+        sub2Label: 'الحالة',
+        sub2Value: simState.isRunning ? 'يتأرجح' : 'متوقف',
+      };
+    }
+    if (m === 'g6_self_induction') {
+      return {
+        status: simState.switchClosed ? 'تيار مستقر (9V)' : 'تلاشٍ سريع (>80V)',
+        mainLabel: 'حالة المفتاح',
+        mainValue: simState.switchClosed ? 'مغلق (ON)' : 'مفتوح (OFF)',
+        sub1Label: 'جهد البطارية',
+        sub1Value: '9.0 V',
+        sub2Label: 'مصباح النيون',
+        sub2Value: simState.switchClosed ? 'منطفئ' : 'توهج لحظي',
+      };
+    }
+    if (m === 'g6_ac_inductor_lab') {
+      const indL = simState.inductorCoreIn ? 0.35 : 0.04;
+      const xl = 2 * Math.PI * Math.max(10, simState.acFreqHz) * indL;
+      const iMa = simState.isRunning ? (12 / Math.max(0.5, xl)) * 1000 : 0;
+      return {
+        status: simState.inductorCoreIn ? 'قلب حديدي داخل الملف' : 'قلب هوائي مجوّف',
+        mainLabel: 'رادة الحث (X_L)',
+        mainValue: `${xl.toFixed(1)} Ω`,
+        sub1Label: 'تيار المحث',
+        sub1Value: `${iMa.toFixed(1)} mA`,
+        sub2Label: 'الحث الذاتي',
+        sub2Value: `${indL.toFixed(2)} H`,
+      };
+    }
+    if (m === 'g6_hertz_waves_lab') {
+      const cos2 = Math.pow(Math.cos((simState.opticsAngleDeg * Math.PI) / 180), 2);
+      const pct = simState.isRunning ? Math.round(cos2 * 100) : 0;
+      return {
+        status: pct > 15 ? 'استقبال بالرنين' : 'مستقطب متعامد (ضعيف)',
+        mainLabel: 'اقتران الشرارة',
+        mainValue: `${pct}%`,
+        sub1Label: 'زاوية الحلقة',
+        sub1Value: `${simState.opticsAngleDeg}°`,
+        sub2Label: 'الحالة',
+        sub2Value: simState.isRunning ? 'يبث' : 'متوقف',
+      };
+    }
+    if (m === 'g6_optics_lab') {
+      const isPolar =
+        activeExp.id === 'g6_polarization' ||
+        activeExp.id === 'g6_wave_polarization' ||
+        activeExp.id === 'g6_polarizer_intensity';
+      const isBrewster = activeExp.id === 'g6_brewster';
+      if (isPolar || isBrewster) {
+        const cos2 = Math.pow(Math.cos((simState.opticsAngleDeg * Math.PI) / 180), 2);
+        return {
+          status: isBrewster ? 'الاستقطاب بالانعكاس' : 'قانون مالوس',
+          mainLabel: isBrewster ? 'زاوية السقوط (θ)' : 'الشدة النافذة',
+          mainValue: isBrewster ? `${simState.opticsAngleDeg}°` : `${Math.round(cos2 * 100)}%`,
+          sub1Label: 'الزاوية (θ)',
+          sub1Value: `${simState.opticsAngleDeg}°`,
+          sub2Label: 'الطول الموجي',
+          sub2Value: `${simState.opticsWavelengthNm} nm`,
+        };
+      }
+      return {
+        status: activeExp.id === 'g6_diffraction' ? 'حيود الشق الضيق' : 'أهداب التداخل',
+        mainLabel: 'الطول الموجي (λ)',
+        mainValue: `${simState.opticsWavelengthNm} nm`,
+        sub1Label: 'عرض الشق',
+        sub1Value: `${simState.opticsSlitMm.toFixed(1)} mm`,
+        sub2Label: 'الحالة',
+        sub2Value: simState.isRunning ? 'يعمل' : 'متوقف',
+      };
+    }
+    if (m === 'g6_modern_physics_lab') {
+      if (activeExp.id === 'g6_heisenberg') {
+        const dpRel = 1 / Math.max(0.15, simState.opticsSlitMm);
+        return {
+          status: 'مبدأ اللادقة لهايزنبرغ',
+          mainLabel: 'عدم دقة الموضع Δx',
+          mainValue: `${simState.opticsSlitMm.toFixed(2)} mm`,
+          sub1Label: 'تشتت الزخم Δp',
+          sub1Value: `${dpRel.toFixed(2)}×`,
+          sub2Label: 'الطول الموجي',
+          sub2Value: `${simState.opticsWavelengthNm} nm`,
+        };
+      }
+      const ePh = 1240 / Math.max(180, simState.opticsWavelengthNm);
+      const kMax = Math.max(0, ePh - 2.2);
+      const iPh =
+        simState.isRunning && ePh > 2.2 && simState.stoppingVoltage < kMax
+          ? (kMax - simState.stoppingVoltage) * (simState.sunIntensity / 100) * 42
+          : 0;
+      return {
+        status: ePh > 2.2 ? (simState.stoppingVoltage < kMax ? 'انبعاث إلكترونات' : 'توقف عند Vs') : 'تردد أقل من العتبة',
+        mainLabel: 'التيار الكهروضوئي',
+        mainValue: `${iPh.toFixed(1)} µA`,
+        sub1Label: 'الطاقة الحركية',
+        sub1Value: `${kMax.toFixed(2)} eV`,
+        sub2Label: 'جهد الإيقاف',
+        sub2Value: `${simState.stoppingVoltage.toFixed(1)} V`,
+      };
+    }
+    if (m === 'g6_electronics_lab') {
+      if (activeExp.id === 'g6_transistor') {
+        const icMa = simState.isRunning ? (simState.transistorIbUa * 80) / 1000 : 0;
+        return {
+          status: simState.isRunning ? 'تضخيم NPN (β=80)' : 'متوقف',
+          mainLabel: 'تيار الجامع (I_C)',
+          mainValue: `${icMa.toFixed(2)} mA`,
+          sub1Label: 'تيار القاعدة',
+          sub1Value: `${simState.transistorIbUa} µA`,
+          sub2Label: 'الجهد V_CC',
+          sub2Value: '12.0 V',
+        };
+      }
+      const iMa = simState.isRunning ? (simState.diodeBias === 'forward' ? 24.5 : 0) : 0;
+      return {
+        status: simState.diodeBias === 'forward' ? 'انحياز أمامي (يمر)' : 'انحياز عكسي (حجب)',
+        mainLabel: 'تيار الثنائي',
+        mainValue: `${iMa.toFixed(1)} mA`,
+        sub1Label: 'منطقة الاستنزاف',
+        sub1Value: simState.diodeBias === 'forward' ? 'ضيقة' : 'واسعة',
+        sub2Label: 'التوصيل',
+        sub2Value: simState.diodeBias === 'forward' ? 'مفتوح +' : 'مغلق −',
+      };
+    }
+    if (m === 'g6_spectra_laser_lab') {
+      const isLaser = activeExp.id === 'g6_laser_principle';
+      return {
+        status: isLaser ? (simState.laserPumpPct >= 55 ? 'توزيع معكوس فعّال' : 'تحت العتبة') : 'طيف ذري خطي',
+        mainLabel: 'مستوى الضخ',
+        mainValue: `${simState.laserPumpPct}%`,
+        sub1Label: 'النوع',
+        sub1Value: isLaser ? 'ليزر' : 'بالمر H₂',
+        sub2Label: 'الحالة',
+        sub2Value: simState.isRunning ? 'مضاء' : 'متوقف',
+      };
+    }
+    if (m === 'g6_nuclear_lab') {
+      const factor =
+        simState.radiationShield === 'paper'
+          ? 0.65
+          : simState.radiationShield === 'aluminum'
+            ? 0.32
+            : simState.radiationShield === 'lead'
+              ? 0.05
+              : 1.0;
+      const cpm = simState.isRunning ? Math.round(1280 * factor) : 0;
+      return {
+        status: 'عداد غايغر-مولر',
+        mainLabel: 'معدل الإشعاع',
+        mainValue: `${cpm} CPM`,
+        sub1Label: 'الحاجز',
+        sub1Value:
+          simState.radiationShield === 'none'
+            ? 'لا يوجد'
+            : simState.radiationShield === 'paper'
+              ? 'ورقة'
+              : simState.radiationShield === 'aluminum'
+                ? 'ألومنيوم'
+                : 'رصاص',
+        sub2Label: 'الحالة',
+        sub2Value: simState.isRunning ? 'يرصد' : 'متوقف',
       };
     }
     return {
@@ -934,6 +1103,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
               {viewTab === '3d' ? (
                 <LabWorkbench3D
                   simMode={activeExp.simMode}
+                  experimentId={activeExp.id}
                   simState={simState}
                   cameraResetSignal={cameraResetSignal}
                   zoomSignal={zoomSignal}
@@ -1023,7 +1193,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                 <input
                   type="range"
                   min={10}
-                  max={220}
+                  max={1000}
                   value={simState.rcCapacitanceUf}
                   onChange={(e) => setSimState((p) => ({ ...p, rcCapacitanceUf: Number(e.target.value) }))}
                   className="lab-slider w-full"
@@ -1453,31 +1623,72 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
           </div>
         )}
 
-        {/* Grade 6 Optics / Interference / Young / Polarization Controls */}
-        {(activeExp.id.includes('young') || activeExp.id.includes('interference') || activeExp.id.includes('diffraction') || activeExp.id.includes('hertz') || activeExp.id.includes('wave')) && (
+        {/* Grade 6 AC Inductor Reactance Controls */}
+        {activeExp.simMode === 'g6_ac_inductor_lab' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-1">
+              <div className="flex justify-between text-xs"><span>تردد المصدر المتناوب (f)</span><span className="font-mono-num text-sky-400">{simState.acFreqHz} Hz</span></div>
+              <input type="range" min={10} max={200} step={5} value={simState.acFreqHz} onChange={(e) => setSimState((p) => ({ ...p, acFreqHz: Number(e.target.value) }))} className="lab-slider w-full" />
+            </label>
+            <div className="flex gap-2">
+              <button onClick={() => setSimState((p) => ({ ...p, inductorCoreIn: false }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${!simState.inductorCoreIn ? 'bg-sky-500 text-slate-950' : 'bg-[#10243f] text-slate-200'}`}>ملف مجوّف (قلب هوائي)</button>
+              <button onClick={() => setSimState((p) => ({ ...p, inductorCoreIn: true }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.inductorCoreIn ? 'bg-amber-500 text-slate-950' : 'bg-[#10243f] text-slate-200'}`}>إدخال قلب الحديد المطاوع</button>
+            </div>
+          </div>
+        )}
+
+        {/* Grade 6 Hertz Electromagnetic Waves Controls */}
+        {activeExp.simMode === 'g6_hertz_waves_lab' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-1">
+              <div className="flex justify-between text-xs"><span>زاوية دوران حلقة الاستقبال (θ)</span><span className="font-mono-num text-sky-400">{simState.opticsAngleDeg}°</span></div>
+              <input type="range" min={0} max={90} value={simState.opticsAngleDeg} onChange={(e) => setSimState((p) => ({ ...p, opticsAngleDeg: Number(e.target.value) }))} className="lab-slider w-full" />
+            </label>
+            <div className="flex items-center rounded-xl border border-sky-500/20 bg-[#091525] px-3 py-2 text-xs text-slate-300">
+              عند θ = 0° يتطابق الاستقطاب وتقفز الشرارة؛ وعند 90° ينعدم الاستقبال.
+            </div>
+          </div>
+        )}
+
+        {/* Grade 6 Optics / Interference / Young / Polarization / Brewster Controls */}
+        {activeExp.simMode === 'g6_optics_lab' && (
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1">
               <div className="flex justify-between text-xs"><span>الطول الموجي (λ)</span><span className="font-mono-num text-sky-400">{simState.opticsWavelengthNm} nm</span></div>
               <input type="range" min={380} max={720} value={simState.opticsWavelengthNm} onChange={(e) => setSimState((p) => ({ ...p, opticsWavelengthNm: Number(e.target.value) }))} className="lab-slider w-full" />
             </label>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>عرض الشق أو البعد (a / d)</span><span className="font-mono-num text-sky-400">{simState.opticsSlitMm} mm</span></div>
-              <input type="range" min={0.2} max={1.5} step={0.1} value={simState.opticsSlitMm} onChange={(e) => setSimState((p) => ({ ...p, opticsSlitMm: Number(e.target.value) }))} className="lab-slider w-full" />
-            </label>
+            {activeExp.id === 'g6_polarization' || activeExp.id === 'g6_wave_polarization' || activeExp.id === 'g6_polarizer_intensity' || activeExp.id === 'g6_brewster' ? (
+              <label className="block space-y-1">
+                <div className="flex justify-between text-xs"><span>{activeExp.id === 'g6_brewster' ? 'زاوية السقوط (θ)' : 'زاوية المحلّل (θ)'}</span><span className="font-mono-num text-amber-400">{simState.opticsAngleDeg}°</span></div>
+                <input type="range" min={0} max={90} value={simState.opticsAngleDeg} onChange={(e) => setSimState((p) => ({ ...p, opticsAngleDeg: Number(e.target.value) }))} className="lab-slider w-full" />
+              </label>
+            ) : (
+              <label className="block space-y-1">
+                <div className="flex justify-between text-xs"><span>عرض الشق أو البعد (a / d)</span><span className="font-mono-num text-sky-400">{simState.opticsSlitMm} mm</span></div>
+                <input type="range" min={0.2} max={1.5} step={0.1} value={simState.opticsSlitMm} onChange={(e) => setSimState((p) => ({ ...p, opticsSlitMm: Number(e.target.value) }))} className="lab-slider w-full" />
+              </label>
+            )}
           </div>
         )}
 
-        {/* Grade 6 Photoelectric Controls */}
+        {/* Grade 6 Modern Physics Controls (Photoelectric & Heisenberg) */}
         {activeExp.simMode === 'g6_modern_physics_lab' && (
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>طول موجة الضوء الساقط</span><span className="font-mono-num text-sky-400">{simState.opticsWavelengthNm} nm</span></div>
+              <div className="flex justify-between text-xs"><span>طول موجة الضوء الساقط (λ)</span><span className="font-mono-num text-sky-400">{simState.opticsWavelengthNm} nm</span></div>
               <input type="range" min={250} max={650} value={simState.opticsWavelengthNm} onChange={(e) => setSimState((p) => ({ ...p, opticsWavelengthNm: Number(e.target.value) }))} className="lab-slider w-full" />
             </label>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>جهد الإيقاف (Stopping Voltage)</span><span className="font-mono-num text-sky-400">{simState.stoppingVoltage.toFixed(1)} V</span></div>
-              <input type="range" min={0} max={3.0} step={0.1} value={simState.stoppingVoltage} onChange={(e) => setSimState((p) => ({ ...p, stoppingVoltage: Number(e.target.value) }))} className="lab-slider w-full" />
-            </label>
+            {activeExp.id === 'g6_heisenberg' ? (
+              <label className="block space-y-1">
+                <div className="flex justify-between text-xs"><span>عرض شق الموضع (Δx)</span><span className="font-mono-num text-amber-400">{simState.opticsSlitMm.toFixed(1)} mm</span></div>
+                <input type="range" min={0.2} max={1.5} step={0.1} value={simState.opticsSlitMm} onChange={(e) => setSimState((p) => ({ ...p, opticsSlitMm: Number(e.target.value) }))} className="lab-slider w-full" />
+              </label>
+            ) : (
+              <label className="block space-y-1">
+                <div className="flex justify-between text-xs"><span>جهد الإيقاف (Stopping Voltage)</span><span className="font-mono-num text-sky-400">{simState.stoppingVoltage.toFixed(1)} V</span></div>
+                <input type="range" min={0} max={3.0} step={0.1} value={simState.stoppingVoltage} onChange={(e) => setSimState((p) => ({ ...p, stoppingVoltage: Number(e.target.value) }))} className="lab-slider w-full" />
+              </label>
+            )}
           </div>
         )}
 
@@ -1492,6 +1703,45 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
               <div className="flex justify-between text-xs"><span>تيار القاعدة (I_B)</span><span className="font-mono-num text-sky-400">{simState.transistorIbUa} µA</span></div>
               <input type="range" min={10} max={120} value={simState.transistorIbUa} onChange={(e) => setSimState((p) => ({ ...p, transistorIbUa: Number(e.target.value) }))} className="lab-slider w-full" />
             </label>
+          </div>
+        )}
+
+        {/* Grade 6 Atomic Spectra & Laser Controls */}
+        {activeExp.simMode === 'g6_spectra_laser_lab' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-1">
+              <div className="flex justify-between text-xs"><span>نسبة الضخ الكهربائي / التهييج</span><span className="font-mono-num text-rose-400">{simState.laserPumpPct}%</span></div>
+              <input type="range" min={10} max={100} value={simState.laserPumpPct} onChange={(e) => setSimState((p) => ({ ...p, laserPumpPct: Number(e.target.value) }))} className="lab-slider w-full" />
+            </label>
+            <div className="flex items-center rounded-xl border border-sky-500/20 bg-[#091525] px-3 py-2 text-xs text-slate-300">
+              {activeExp.id === 'g6_laser_principle'
+                ? 'ارفع الضخ ≥ 55% لتحقيق التوزيع المعكوس وإطلاق شعاع الليزر المتشاكه.'
+                : 'تظهر الخطوط الطيفية المميزة لذرة الهيدروجين (سلسلة بالمر المرئية).'}
+            </div>
+          </div>
+        )}
+
+        {/* Grade 6 Nuclear Decay & Shielding Controls */}
+        {activeExp.simMode === 'g6_nuclear_lab' && (
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['none', 'بدون حاجز (1280 CPM)'],
+                ['paper', 'حاجز ورقي (يوقف ألفا α)'],
+                ['aluminum', 'صفيحة ألومنيوم (يوقف α و β)'],
+                ['lead', 'درع رصاص سميك (يضعف γ)'],
+              ] as const
+            ).map(([shield, lbl]) => (
+              <button
+                key={shield}
+                onClick={() => setSimState((p) => ({ ...p, radiationShield: shield }))}
+                className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold transition whitespace-nowrap ${
+                  simState.radiationShield === shield ? 'bg-amber-500 text-slate-950' : 'bg-[#10243f] text-slate-200 hover:bg-[#163156]'
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
           </div>
         )}
       </section>

@@ -2,11 +2,6 @@ name: Build EXE & APK
 
 on:
   push:
-    branches:
-      - main
-      - master
-    tags:
-      - 'v*'
   workflow_dispatch:
 
 permissions:
@@ -145,10 +140,13 @@ jobs:
             echo "Using committed rounded icons in src-tauri/icons/"
           fi
 
-      - name: Build Windows EXE installer (NSIS)
+      - name: Clean stale bundles and build Windows EXE installer (NSIS)
         env:
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
-        run: npx tauri build --bundles nsis
+        run: |
+          rm -rf dist release-artifacts src-tauri/target/release/bundle src-tauri/target/release/physics-lab.exe
+          touch src-tauri/build.rs src-tauri/src/lib.rs
+          npx tauri build --bundles nsis
 
       - name: Collect EXE artifacts
         run: |

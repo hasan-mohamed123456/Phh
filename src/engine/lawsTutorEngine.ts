@@ -257,6 +257,20 @@ export function buildLawBreakdown(ctx: LawInputContext): LawTutorBreakdown {
       const vTotal = Number(inputs.vTotal ?? 12);
 
       if (conn === 'series') {
+        if (rVals.length === 0) {
+          return {
+            physicalIdea:
+              'في ربط التوالي، للتيار طريق واحد فقط يمر عبر جميع المقاومات، لذلك التيار متساوٍ بكل مكان. أدخل قيمة موجبة لمقاومة واحدة على الأقل لبدء الشرح.',
+            mathTricks: ['أدخل قيماً موجبة للمقاومات (مثلاً 4 Ω و 8 Ω) لحساب المقاومة المكافئة بالجمع المباشر.'],
+            unitWhy: ['المقاومة تُقاس بالأوم (Ω) ويجب أن تكون قيمة موجبة أكبر من الصفر.'],
+            commonMistakes: ['استخدام قانون المقلوب (1/Req) بالخطأ في ربط التوالي.'],
+            selfCheck: {
+              question: 'في ربط التوالي لمقاومتين 4 Ω و 6 Ω، ما المقاومة المكافئة؟',
+              answer: '10 Ω',
+              reason: 'في التوالي نجمع المقاومات مباشرة: Req = 4 + 6 = 10 Ω.',
+            },
+          };
+        }
         const req = rVals.reduce((a, b) => a + b, 0);
         const iT = req > 0 ? vTotal / req : 0;
         return {
