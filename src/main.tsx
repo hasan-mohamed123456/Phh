@@ -4,16 +4,30 @@ import App from './App.tsx';
 import './index.css';
 import { isPackagedNativeApp } from './services/api';
 
-// Prevent stale service workers from interfering inside Capacitor APK / Tauri EXE WebViews
-if (isPackagedNativeApp() && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-  navigator.serviceWorker
-    .getRegistrations()
-    .then((regs) => {
-      regs.forEach((r) => {
-        void r.unregister();
-      });
-    })
-    .catch(() => {});
+// Native APK / EXE: purge stale service workers & caches and reload once if an old SW controlled the page.
+// Web PWA: register /sw.js explicitly so updates roll out cleanly without hijacking native shells.
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  if (isPackagedNativeApp()) {
+    const wasControlled = Boolean(navigator.serviceWorker.controller);
+    const cleanup = Promise.all([
+      navigator.serviceWorker.getRegistrations().then((regs) => Promise.all(regs.map((r) => r.unregister()))),
+      'caches' in window
+        ? caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+        : Promise.resolve([]),
+    ]);
+    cleanup
+      .then(() => {
+        if (wasControlled && !sessionStorage.getItem('pl_sw_purged_once')) {
+          sessionStorage.setItem('pl_sw_purged_once', '1');
+          window.location.reload();
+        }
+      })
+      .catch(() => {});
+  } else if (import.meta.env.PROD) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+    });
+  }
 }
 
 interface ErrorBoundaryState {
