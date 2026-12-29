@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { CurriculumGrade } from '../services/storage';
+import { canCallBackendApi, resolveApiUrl } from '../services/api';
 import { useVoiceNarration } from '../hooks/useVoiceNarration';
 
 export interface TutorContextInfo {
@@ -38,6 +39,27 @@ const QUICK_PROMPTS = [
   'ما القانون المناسب لهذه التجربة؟',
   'أعطني أول خطوة للحل دون إعطائي الجواب.',
 ];
+
+function buildLocalTutorReply(question: string, context: TutorContextInfo, grade: CurriculumGrade): string {
+  const q = question.toLowerCase();
+  const gradeName = grade === 'grade6' ? 'السادس العلمي' : 'الثالث المتوسط';
+
+  if (/مسأل|مسال|سؤال|تمرين|اختبر/.test(q)) {
+    const v = [6, 12, 18, 24][Math.floor(Math.random() * 4)];
+    const r = [2, 3, 4, 6][Math.floor(Math.random() * 4)];
+    return `📝 مسألة تدريبية (${gradeName} — ${context.title || 'المختبر'}):\n• المعطيات: فرق الجهد V = ${v} V، والمقاومة R = ${r} Ω.\n• المطلوب: احسب مقدار التيار المنساب في الدائرة (I).\n• خطوة البداية: اكتب قانون أوم (I = V / R) ثم عوّض الأرقام واخبرني بالناتج!`;
+  }
+
+  if (/شرح|نشاط|تجرب|فكر|وضح/.test(q)) {
+    return `📚 شرح النشاط (${context.title || 'النشاط الحالي'}):\n• الهدف: دراسة وفهم المبدأ الفيزيائي المقرّر في منهج ${gradeName}.\n• القراءات الحالية: ${context.details || 'حرّك أدوات المحاكاة لتلاحظ تغيّر النتائج'}.\n• خطوات العمل: شغّل التجربة، غيّر القيم تدريجياً (مثل الجهد أو المقاومة)، ولاحظ كيف تستجيب المؤشرات.\n• الخلاصة: تربط التجربة بين الجانب العملي والقانون الرياضي الذي ندرسه.`;
+  }
+
+  if (/قانون|صيغ|معادل/.test(q)) {
+    return `📐 أشهر القوانين المرتبطة بـ «${context.title || gradeName}»:\n• قانون أوم: I = V / R\n• شدة التيار: I = q / t\n• القدرة الكهربائية: P = I × V\n• القوة الدافعة: emf = W / q\n• المحولة: V₂/V₁ = N₂/N₁\nأخبرني ما المعطيات التي لديك لأوجّهك للخطوة الأولى!`;
+  }
+
+  return `💡 تلميح ذكي (${context.title || gradeName}):\n1. حدّد المعطيات والمطلوب في السؤال.\n2. تأكد من تحويل الوحدات للنظام الدولي (cm → m، min → s، µC → C).\n3. اختر القانون المناسب ثم عوض القيم خطوة بخطوة.\nيمكنك الضغط على «اشرح لي هذا النشاط بالتفصيل» أو «اعطني مسألة تدريبية واختبرني».`;
+}
 
 export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
   open,
@@ -82,8 +104,18 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
     setMessages(nextHistory);
     setLoading(true);
 
+    // Offline or installed APK/EXE without external server -> instant smart local tutor
+    if (!canCallBackendApi()) {
+      setMessages((prev) => [
+        ...prev,
+        { id: `a-${Date.now()}`, role: 'assistant', text: buildLocalTutorReply(question, context, grade) },
+      ]);
+      setLoading(false);
+      return;
+    }
+
     try {
-      const res = await fetch('/api/tutor/hint', {
+      const res = await fetch(resolveApiUrl('/api/tutor/hint'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -96,14 +128,17 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
       });
       const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
       if (!res.ok || !data.reply) {
-        throw new Error(data.error || 'تعذّر الحصول على رد من المساعد الذكي.');
+        throw new Error(data.error || 'تعذّر الحصول على رد سحابي.');
       }
       setMessages((prev) => [
         ...prev,
         { id: `a-${Date.now()}`, role: 'assistant', text: data.reply! },
       ]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'حدث خطأ أثناء الاتصال.');
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        { id: `a-${Date.now()}`, role: 'assistant', text: buildLocalTutorReply(question, context, grade) },
+      ]);
     } finally {
       setLoading(false);
     }

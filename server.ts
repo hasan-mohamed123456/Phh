@@ -186,6 +186,72 @@ app.post('/api/tutor/hint', async (req: Request, res: Response) => {
   }
 });
 
+// 1b. Dedicated Grade 3 Iraqi Laws & Problems Step-by-Step Math/Physics Assistant
+app.post('/api/laws/explain', async (req: Request, res: Response) => {
+  if (!getApiKey()) {
+    return res.status(503).json({
+      error: 'المساعد السحابي غير متاح حالياً لأن GEMINI_API_KEY غير مضبوط على الخادم.',
+    });
+  }
+
+  const lawName = clampStr(req.body?.lawName, 160);
+  const lawFormula = clampStr(req.body?.lawFormula, 220);
+  const givens = Array.isArray(req.body?.givens) ? req.body.givens.slice(0, 10).map((x: unknown) => clampStr(x, 120)).filter(Boolean) : [];
+  const conversions = Array.isArray(req.body?.conversions) ? req.body.conversions.slice(0, 8).map((x: unknown) => clampStr(x, 160)).filter(Boolean) : [];
+  const resultSummary = clampStr(req.body?.resultSummary, 160);
+  const question = clampStr(req.body?.question, 700);
+  const historyRaw = Array.isArray(req.body?.history) ? req.body.history.slice(-6) : [];
+
+  if (!question) {
+    return res.status(400).json({ error: 'يرجى كتابة سؤالك أولاً.' });
+  }
+
+  const systemInstruction = `أنت أستاذ فيزياء ورياضيات عراقي صبور ومبدع تشرح لطلبة الثالث المتوسط (المنهج العراقي).
+مهمتك داخل قسم «القوانين والمسائل» هي تبسيط الخطوات الفيزيائية والرياضياتية معاً:
+- استخدم لغة عربية بسيطة وواضحة ومحببة للطالب (مثل: طرفين في وسطين، نرفع الأس للبسط ونعكس إشارته، نحذف الأصفار، نوحّد المقامات، مثلث القانون).
+- اشرح لماذا نحوّل الوحدات (مثل cm ← m بضرب ×10⁻²، و µC ← C بضرب ×10⁻⁶، والدقيقة ← ثانية ×60، والواط ← كيلوواط ÷1000).
+- وضّح العمليات الحسابية خطوة بخطوة: تربيع الأعداد العشرية، جمع وطرح الأسس للعشرة، قسمة الكسور، أو قلب الكسر في ربط التوازي.
+- إذا طلب الطالب مسألة جديدة أو تدريبية، أنشئ مسألة وزارية مبسطة مناسبة مع خطوات حل مختصرة.
+- تجنّب الحشو الطويل: اجعل الإجابة منظمة بنقاط قصيرة واضحة (من 4 إلى 8 أسطر) مع إبراز الرموز العلمية البسيطة.`;
+
+  const problemBlock = [
+    lawName ? `القانون الحالي: ${lawName}` : '',
+    lawFormula ? `الصيغة الرياضية: ${lawFormula}` : '',
+    givens.length ? `المعطيات التي أدخلها الطالب: ${givens.join(' | ')}` : '',
+    conversions.length ? `تحويلات الوحدات: ${conversions.join(' | ')}` : '',
+    resultSummary ? `الناتج المحسوب: ${resultSummary}` : '',
+  ].filter(Boolean).join('\n');
+
+  const historyLines = historyRaw
+    .map((m: { role?: string; text?: string }) => {
+      const role = m?.role === 'assistant' ? 'الأستاذ' : 'الطالب';
+      const txt = clampStr(m?.text, 450);
+      return txt ? `${role}: ${txt}` : '';
+    })
+    .filter(Boolean)
+    .join('\n');
+
+  const prompt = `${problemBlock}\n\n${historyLines ? `الحوار السابق:\n${historyLines}\n\n` : ''}سؤال الطالب:\n${question}`;
+
+  try {
+    const interaction = await ai.interactions.create({
+      model: 'gemini-helium',
+      input: prompt,
+      system_instruction: systemInstruction,
+      generation_config: { thinking_level: 'low' },
+      store: false,
+    });
+
+    const reply = interaction.output_text?.trim();
+    if (!reply) {
+      return res.status(502).json({ error: 'لم يرجع المساعد نصاً هذه المرة. حاول إعادة المحاولة.' });
+    }
+    return res.json({ reply });
+  } catch (err) {
+    return handleGeminiError(err, res, 'تعذّر الاتصال بخادم الشرح الذكي.');
+  }
+});
+
 // 2. Infinite AI Question Generator (Iraqi ministerial-style structured JSON)
 app.post('/api/quiz/generate', async (req: Request, res: Response) => {
   if (!getApiKey()) {

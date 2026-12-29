@@ -10,6 +10,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { CurriculumGrade } from '../services/storage';
+import { canCallBackendApi, resolveApiUrl } from '../services/api';
 import { GRADE6_CHAPTERS } from '../data/grade6Curriculum';
 import { QUIZ_CHAPTER_NAMES } from '../data/quizzesAndProblems';
 import {
@@ -133,8 +134,14 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
     const requestedAiType =
       questionType === 'all' || questionType === 'problem' ? 'mcq' : questionType;
 
+    if (!canCallBackendApi()) {
+      loadNextQuestion(chapterChoice, questionType);
+      setLoadingAi(false);
+      return;
+    }
+
     try {
-      const res = await fetch('/api/quiz/generate', {
+      const res = await fetch(resolveApiUrl('/api/quiz/generate'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

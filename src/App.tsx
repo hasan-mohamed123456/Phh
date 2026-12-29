@@ -8,6 +8,7 @@ import {
   Eye,
   FlaskConical,
   Monitor,
+  PenTool,
   Presentation,
   Settings,
   Smartphone,
@@ -22,6 +23,7 @@ import { QuizzesView } from './components/QuizzesView';
 import { PhysicistsView } from './components/PhysicistsView';
 import { SettingsModal } from './components/SettingsModal';
 import { AITutorDrawer, TutorContextInfo } from './components/AITutorDrawer';
+import { WhiteboardModal } from './components/WhiteboardModal';
 import { ExperimentCardData } from './data/experiments';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import {
@@ -57,6 +59,7 @@ export default function App() {
   const [labLaunchSeq, setLabLaunchSeq] = useState(0);
   const [selectedExperimentCard, setSelectedExperimentCard] = useState<ExperimentCardData | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [whiteboardOpen, setWhiteboardOpen] = useState(false);
   const [tutorOpen, setTutorOpen] = useState(false);
   const [tutorPrefill, setTutorPrefill] = useState<string | null>(null);
   const [tutorContext, setTutorContext] = useState<TutorContextInfo>({
@@ -227,6 +230,15 @@ export default function App() {
             )}
 
             <button
+              onClick={() => setWhiteboardOpen(true)}
+              title="السبورة التفاعلية"
+              className="flex items-center gap-1 rounded-xl border border-sky-400/35 bg-sky-500/15 px-2 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/25 whitespace-nowrap"
+            >
+              <PenTool className="h-4 w-4 text-sky-400" />
+              <span className="hidden lg:inline">السبورة</span>
+            </button>
+
+            <button
               onClick={() => setTutorOpen(true)}
               title="المساعد الذكي"
               className="flex md:hidden items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/15 px-2 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/25 whitespace-nowrap"
@@ -313,7 +325,11 @@ export default function App() {
         )}
 
         {activeTab === 'laws' && (
-          <LawsCalculatorView deviceMode={deviceMode} onProblemSolved={handleProblemSolved} />
+          <LawsCalculatorView
+            deviceMode={deviceMode}
+            onProblemSolved={handleProblemSolved}
+            onOpenWhiteboard={() => setWhiteboardOpen(true)}
+          />
         )}
 
         {activeTab === 'diagrams' && <DiagramsView deviceMode={deviceMode} />}
@@ -365,6 +381,13 @@ export default function App() {
         deviceMode={deviceMode}
         onChangeDeviceMode={setDeviceMode}
         onResetProgress={handleResetProgress}
+      />
+
+      {/* Interactive Multi-color Whiteboard */}
+      <WhiteboardModal
+        open={whiteboardOpen}
+        onClose={() => setWhiteboardOpen(false)}
+        titleHint={tutorContext.title}
       />
 
       {/* Bottom Bar for Developers (الشريط اللي جوة) */}

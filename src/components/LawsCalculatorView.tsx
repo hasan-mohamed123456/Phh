@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calculator } from 'lucide-react';
+import { Bot, Calculator, PenTool } from 'lucide-react';
 import {
   PhysicsSolution,
   solveCoulomb,
@@ -13,6 +13,7 @@ import {
   solveTransformer,
 } from '../engine/physicsEngine';
 import { DeviceMode } from './VirtualLabView';
+import { LawsMathTutorPanel } from './LawsMathTutorPanel';
 
 type CalcTab =
   | 'electrons'
@@ -28,9 +29,14 @@ type CalcTab =
 interface LawsCalculatorViewProps {
   deviceMode: DeviceMode;
   onProblemSolved: () => void;
+  onOpenWhiteboard?: () => void;
 }
 
-export const LawsCalculatorView: React.FC<LawsCalculatorViewProps> = ({ deviceMode, onProblemSolved }) => {
+export const LawsCalculatorView: React.FC<LawsCalculatorViewProps> = ({
+  deviceMode,
+  onProblemSolved,
+  onOpenWhiteboard,
+}) => {
   const [tab, setTab] = useState<CalcTab>('coulomb');
   const isSmart = deviceMode === 'smartboard';
 
@@ -102,18 +108,63 @@ export const LawsCalculatorView: React.FC<LawsCalculatorViewProps> = ({ deviceMo
     }
   }, [tab, elQ, elUnit, cQ1, cU1, cQ2, cU2, cR, cRUnit, efF, efQ, efUnit, curQ, curQUnit, curT, curTUnit, ohmMode, ohmV, ohmI, ohmR, resConn, r1, r2, r3, rV, emfW, emfQ, pV, pI, pH, pPrice, trN1, trN2, trV1, trI1, trEff]);
 
+  const activeInputs = useMemo((): Record<string, string | number | boolean | number[]> => {
+    switch (tab) {
+      case 'electrons':
+        return { q: elQ, unit: elUnit };
+      case 'coulomb':
+        return { q1: cQ1, u1: cU1, q2: cQ2, u2: cU2, r: cR, rUnit: cRUnit };
+      case 'field':
+        return { F: efF, q: efQ, unit: efUnit };
+      case 'current':
+        return { q: curQ, qUnit: curQUnit, t: curT, tUnit: curTUnit };
+      case 'ohm':
+        return { mode: ohmMode, v: ohmV, i: ohmI, r: ohmR };
+      case 'resistors':
+        return { connection: resConn, rValues: [r1, r2, r3].filter((v) => v > 0), vTotal: rV };
+      case 'emf':
+        return { w: emfW, q: emfQ };
+      case 'power':
+        return { v: pV, i: pI, hours: pH, price: pPrice };
+      case 'transformer':
+        return { n1: trN1, n2: trN2, v1: trV1, i1: trI1, eff: trEff };
+    }
+  }, [tab, elQ, elUnit, cQ1, cU1, cQ2, cU2, cR, cRUnit, efF, efQ, efUnit, curQ, curQUnit, curT, curTUnit, ohmMode, ohmV, ohmI, ohmR, resConn, r1, r2, r3, rV, emfW, emfQ, pV, pI, pH, pPrice, trN1, trN2, trV1, trI1, trEff]);
+
   const inputCls = 'w-full rounded-xl border border-sky-500/25 bg-[#071120] px-3 py-2 text-sm text-white font-mono-num outline-none focus:border-sky-400';
 
   return (
     <div className="flex flex-col gap-5 animate-lab-enter">
-      <div className="rounded-2xl border border-sky-500/20 bg-[#0c1b30] p-4">
-        <h1 className={`${isSmart ? 'text-2xl' : 'text-xl'} flex items-center gap-2 font-extrabold text-white`}>
-          <Calculator className="h-6 w-6 text-sky-400" />
-          القوانين والمسائل — حاسبة فيزيائية تعليمية بالخطوات
-        </h1>
-        <p className="mt-1 text-xs text-slate-400">
-          تُظهر القانون، المعطيات، تحويل الوحدات، خطوات التعويض، والناتج النهائي بالوحدة الصحيحة
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-500/20 bg-[#0c1b30] p-4">
+        <div className="min-w-0 flex-1">
+          <h1 className={`${isSmart ? 'text-2xl' : 'text-xl'} flex items-center gap-2 font-extrabold text-white`}>
+            <Calculator className="h-6 w-6 text-sky-400" />
+            القوانين والمسائل — حاسبة فيزيائية تعليمية بالخطوات
+          </h1>
+          <p className="mt-1 text-xs text-slate-400">
+            تُظهر القانون، المعطيات، تحويل الوحدات، خطوات التعويض، والناتج النهائي مع مساعد ذكي مبسط وسبورة للحل
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => document.getElementById('laws-smart-assistant')?.scrollIntoView({ behavior: 'smooth' })}
+            className="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25"
+          >
+            <Bot className="h-4 w-4 text-amber-400" />
+            المساعد الذكي للحل
+          </button>
+          {onOpenWhiteboard && (
+            <button
+              type="button"
+              onClick={onOpenWhiteboard}
+              className="flex items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-2 text-xs font-bold text-sky-200 transition hover:bg-sky-500/25"
+            >
+              <PenTool className="h-4 w-4 text-sky-400" />
+              السبورة
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Tabs */}
@@ -319,6 +370,14 @@ export const LawsCalculatorView: React.FC<LawsCalculatorViewProps> = ({ deviceMo
           )}
         </section>
       </div>
+
+      {/* Smart Virtual Assistant inside Laws & Problems Section */}
+      <LawsMathTutorPanel
+        tab={tab}
+        solution={solution}
+        inputs={activeInputs}
+        onOpenWhiteboard={onOpenWhiteboard}
+      />
     </div>
   );
 };

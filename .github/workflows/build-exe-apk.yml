@@ -45,6 +45,8 @@ jobs:
           npm install --legacy-peer-deps @capacitor-community/text-to-speech || echo "Skipping native TTS plugin fallback"
 
       - name: Build web app
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
         run: npm run build
 
       - name: Sync Capacitor Android project
@@ -144,6 +146,8 @@ jobs:
           fi
 
       - name: Build Windows EXE installer (NSIS)
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
         run: npx tauri build --bundles nsis
 
       - name: Collect EXE artifacts

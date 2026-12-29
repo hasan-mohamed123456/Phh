@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isPackagedNativeApp, resolveApiUrl } from '../services/api';
 
 export type NarrationEngine = 'ai' | 'browser' | 'native';
 
@@ -20,24 +21,6 @@ function getCapacitorTts(): CapacitorTtsPlugin | null {
   return plugin && typeof plugin.speak === 'function' ? plugin : null;
 }
 
-function isPackagedNativeApp(): boolean {
-  if (typeof window === 'undefined') return false;
-  const loc = window.location;
-  return (
-    loc.protocol === 'capacitor:' ||
-    loc.protocol === 'tauri:' ||
-    loc.protocol === 'file:' ||
-    (loc.hostname === 'localhost' && !loc.port)
-  );
-}
-
-function resolveApiUrl(path: string): string {
-  const customBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
-  if (customBase) {
-    return `${customBase.replace(/\/+$/, '')}${path}`;
-  }
-  return path;
-}
 
 function base64ToBlobUrl(base64: string, mimeType: string): string {
   const binary = atob(base64);
