@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bot,
   CheckCircle2,
@@ -12,13 +12,35 @@ import {
 import { CurriculumGrade } from '../services/storage';
 import { GRADE6_CHAPTERS } from '../data/grade6Curriculum';
 import { QUIZ_CHAPTER_NAMES } from '../data/quizzesAndProblems';
-import { InfiniteGeneratedQuestion, generateInfiniteProblem } from '../data/infiniteProblemGenerator';
+import {
+  InfiniteGeneratedQuestion,
+  InfiniteQuestionTypeFilter,
+  generateInfiniteProblem,
+} from '../data/infiniteProblemGenerator';
 
 interface InfiniteQuestionsPanelProps {
   grade: CurriculumGrade;
   onAskTutor: (prompt: string, title: string, details: string) => void;
   onSolvedOne?: () => void;
 }
+
+const TYPE_FILTER_PILLS: { id: InfiniteQuestionTypeFilter; label: string }[] = [
+  { id: 'all', label: 'الكل' },
+  { id: 'problem', label: 'مسائل' },
+  { id: 'mcq', label: 'اختيار من متعدد' },
+  { id: 'tf', label: 'صح وخطأ' },
+  { id: 'fill', label: 'فراغات' },
+  { id: 'explain', label: 'تعاليل' },
+];
+
+const TYPE_BADGE_LABELS: Record<string, string> = {
+  problem: 'مسألة حسابية',
+  mcq: 'اختيار من متعدد',
+  tf: 'صح وخطأ',
+  fill: 'فراغات',
+  explain: 'تعليل',
+  definition: 'تعريف',
+};
 
 function normVal(val: string): string {
   return val
@@ -36,23 +58,51 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
   onSolvedOne,
 }) => {
   const [chapterChoice, setChapterChoice] = useState<number | 'all'>('all');
-  const [aiType, setAiType] = useState<'mcq' | 'tf' | 'fill' | 'explain'>('mcq');
+  const [questionType, setQuestionType] = useState<InfiniteQuestionTypeFilter>('all');
+  const recentSigsRef = useRef<string[]>([]);
+
+  const pickNextQuestion = (
+    targetGrade: CurriculumGrade,
+    nextCh: number | 'all',
+    nextType: InfiniteQuestionTypeFilter
+  ): InfiniteGeneratedQuestion => {
+    const q = generateInfiniteProblem(targetGrade, nextCh, {
+      questionType: nextType,
+      avoidSignatures: recentSigsRef.current,
+    });
+    if (q.signature) {
+      recentSigsRef.current = [...recentSigsRef.current.slice(-44), q.signature];
+    }
+    return q;
+  };
+
   const [current, setCurrent] = useState<InfiniteGeneratedQuestion>(() =>
-    generateInfiniteProblem(grade, 'all')
+    pickNextQuestion(grade, 'all', 'all')
   );
+  const [questionNumber, setQuestionNumber] = useState<number>(1);
   const [userAnswer, setUserAnswer] = useState('');
   const [checked, setChecked] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [loadingAi, setLoadingAi] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
   const [stats, setStats] = useState({ total: 0, correct: 0 });
+
+  useEffect(() => {
+    recentSigsRef.current = [];
+    setChapterChoice('all');
+    setQuestionType('all');
+    setCurrent(pickNextQuestion(grade, 'all', 'all'));
+    setQuestionNumber(1);
+    setUserAnswer('');
+    setChecked(false);
+    setShowHint(false);
+  }, [grade]);
 
   const chapters =
     grade === 'grade6'
       ? GRADE6_CHAPTERS.map((c) => ({ id: c.id, label: `فصل ${c.id}: ${c.shortTitle}` }))
       : Object.entries(QUIZ_CHAPTER_NAMES).map(([id, label]) => ({
           id: Number(id),
-          label: `فصل ${id}: ${label}`,
+          label,
         }));
 
   const isCorrect = (() => {
@@ -62,9 +112,12 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
     return (current.acceptedAliases || []).some((a) => normVal(a) === n);
   })();
 
-  const loadParametric = (nextCh: number | 'all' = chapterChoice) => {
-    setAiError(null);
-    setCurrent(generateInfiniteProblem(grade, nextCh));
+  const loadNextQuestion = (
+    nextCh: number | 'all' = chapterChoice,
+    nextType: InfiniteQuestionTypeFilter = questionType
+  ) => {
+    setCurrent(pickNextQuestion(grade, nextCh, nextType));
+    setQuestionNumber((n) => n + 1);
     setUserAnswer('');
     setChecked(false);
     setShowHint(false);
@@ -72,11 +125,13 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
 
   const loadAiQuestion = async () => {
     setLoadingAi(true);
-    setAiError(null);
-    const chosenCh = chapterChoice === 'all' ? 1 : chapterChoice;
+    const chosenCh =
+      chapterChoice === 'all' ? Math.floor(Math.random() * 9) + 1 : chapterChoice;
     const chosenName =
       chapters.find((c) => c.id === chosenCh)?.label ||
       (grade === 'grade6' ? 'فيزياء السادس العلمي' : 'فيزياء الثالث المتوسط');
+    const requestedAiType =
+      questionType === 'all' || questionType === 'problem' ? 'mcq' : questionType;
 
     try {
       const res = await fetch('/api/quiz/generate', {
@@ -86,22 +141,24 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
           grade,
           chapterId: chosenCh,
           chapterName: chosenName,
-          questionType: aiType,
+          questionType: requestedAiType,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         question?: InfiniteGeneratedQuestion;
-        error?: string;
       };
-      if (!res.ok || !data.question) {
-        throw new Error(data.error || 'تعذّر توليد سؤال بالذكاء الاصطناعي.');
+      if (res.ok && data.question) {
+        setCurrent(data.question);
+        setQuestionNumber((n) => n + 1);
+        setUserAnswer('');
+        setChecked(false);
+        setShowHint(false);
+      } else {
+        // Silent instant fallback to endless local generator so questions never run out
+        loadNextQuestion(chapterChoice, questionType);
       }
-      setCurrent(data.question);
-      setUserAnswer('');
-      setChecked(false);
-      setShowHint(false);
-    } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'حدث خطأ أثناء توليد السؤال.');
+    } catch {
+      loadNextQuestion(chapterChoice, questionType);
     } finally {
       setLoadingAi(false);
     }
@@ -125,13 +182,18 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
             <div>
               <h2 className="text-base font-extrabold text-white">وضع الأسئلة اللانهائي</h2>
               <p className="text-[11px] text-slate-400">
-                مسائل حسابية متجددة بلا حدود (دون إنترنت) + أسئلة جديدة مولّدة بالذكاء الاصطناعي
+                بنك أسئلة متجدد لا ينفد لجميع الفصول (1–9) — مسائل حسابية، اختيارات، صح وخطأ، فراغات وتعاليل
               </p>
             </div>
           </div>
 
-          <div className="rounded-xl border border-sky-500/20 bg-[#071120] px-3 py-1.5 text-xs font-bold text-sky-300">
-            الإتقان: {stats.correct} / {stats.total}
+          <div className="flex items-center gap-2">
+            <div className="rounded-xl border border-amber-500/25 bg-[#071120] px-3 py-1.5 text-xs font-bold text-amber-300 font-mono-num">
+              السؤال #{questionNumber}
+            </div>
+            <div className="rounded-xl border border-sky-500/20 bg-[#071120] px-3 py-1.5 text-xs font-bold text-sky-300">
+              الإتقان: {stats.correct} / {stats.total}
+            </div>
           </div>
         </div>
 
@@ -141,11 +203,13 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
             onChange={(e) => {
               const v = e.target.value === 'all' ? 'all' : Number(e.target.value);
               setChapterChoice(v);
-              loadParametric(v);
+              loadNextQuestion(v, questionType);
             }}
             className="rounded-xl border border-sky-500/25 bg-[#071120] px-3 py-2 text-xs font-bold text-white"
           >
-            <option value="all">جميع الفصول ({grade === 'grade6' ? 'السادس العلمي' : 'الثالث المتوسط'})</option>
+            <option value="all">
+              جميع الفصول ({grade === 'grade6' ? 'السادس العلمي' : 'الثالث المتوسط'})
+            </option>
             {chapters.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
@@ -154,62 +218,71 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
           </select>
 
           <button
-            onClick={() => loadParametric()}
-            className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-sky-400"
+            type="button"
+            onClick={() => loadNextQuestion()}
+            className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 shadow-lg shadow-emerald-500/20"
           >
-            <Plus className="h-3.5 w-3.5" />
-            مسألة جديدة فوراً
+            <Plus className="h-4 w-4" />
+            سؤال جديد
           </button>
 
-          <div className="flex items-center gap-1.5">
-            <select
-              value={aiType}
-              onChange={(e) => setAiType(e.target.value as 'mcq' | 'tf' | 'fill' | 'explain')}
-              className="rounded-xl border border-amber-500/30 bg-[#071120] px-2.5 py-2 text-xs font-bold text-amber-200"
-            >
-              <option value="mcq">اختيار من متعدد</option>
-              <option value="tf">صح وخطأ</option>
-              <option value="fill">فراغ</option>
-              <option value="explain">تعليل</option>
-            </select>
-            <button
-              onClick={() => void loadAiQuestion()}
-              disabled={loadingAi}
-              className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
-            >
-              {loadingAi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-              سؤال ذكي جديد
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => void loadAiQuestion()}
+            disabled={loadingAi}
+            className="flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+          >
+            {loadingAi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            سؤال إثرائي ذكي
+          </button>
         </div>
 
-        {aiError && (
-          <div className="rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-            {aiError}
-          </div>
-        )}
+        {/* Question Type Filter Pills */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <span className="text-[11px] font-bold text-slate-400 ml-1">نوع السؤال:</span>
+          {TYPE_FILTER_PILLS.map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => {
+                setQuestionType(pill.id);
+                loadNextQuestion(chapterChoice, pill.id);
+              }}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition whitespace-nowrap ${
+                questionType === pill.id
+                  ? 'border border-sky-400/60 bg-sky-500/25 text-sky-200'
+                  : 'bg-[#071120] text-slate-400 hover:text-white'
+              }`}
+            >
+              {pill.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Active Infinite Question Card */}
       <article className="rounded-2xl border border-sky-500/25 bg-[#0c1b30] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md bg-sky-500/15 px-2.5 py-1 font-bold text-sky-300">
               الفصل {current.chapterId}
             </span>
-            {current.isAiGenerated && (
+            <span className="rounded-md bg-slate-700/60 px-2.5 py-1 font-bold text-slate-200">
+              {TYPE_BADGE_LABELS[current.type] || current.type}
+            </span>
+            {current.isAiGenerated ? (
               <span className="rounded-md bg-amber-500/20 px-2.5 py-1 font-bold text-amber-300">
-                مولّد بالذكاء الاصطناعي
+                إثرائي ذكي
               </span>
-            )}
-            {current.isInfiniteParametric && (
+            ) : (
               <span className="rounded-md bg-emerald-500/15 px-2.5 py-1 font-bold text-emerald-300">
-                مسألة متجددة بأرقام عشوائية
+                متجدد لا نهائي
               </span>
             )}
           </div>
 
           <button
+            type="button"
             onClick={() =>
               onAskTutor(
                 `أريد تلميحاً فقط (بدون الإجابة النهائية) لحل هذا السؤال:\n${current.prompt}`,
@@ -236,6 +309,7 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
               return (
                 <button
                   key={opt}
+                  type="button"
                   onClick={() => !checked && setUserAnswer(opt)}
                   className={`rounded-xl border px-4 py-3 text-right text-sm font-bold transition ${
                     isRightOpt
@@ -265,6 +339,11 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
             type="text"
             value={userAnswer}
             onChange={(e) => setUserAnswer(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !checked && userAnswer.trim()) {
+                handleCheck();
+              }
+            }}
             placeholder="اكتب إجابتك هنا (مثال: 12 أو 24.5)..."
             className="w-full max-w-sm rounded-xl border border-sky-500/25 bg-[#071120] px-4 py-2.5 text-sm text-white placeholder-slate-400 focus:border-sky-400 focus:outline-none"
           />
@@ -312,6 +391,7 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {!checked ? (
             <button
+              type="button"
               onClick={() => (current.type === 'explain' ? setChecked(true) : handleCheck())}
               disabled={current.type !== 'explain' && !userAnswer.trim()}
               className="rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-40"
@@ -320,13 +400,15 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
             </button>
           ) : (
             <button
-              onClick={() => loadParametric()}
+              type="button"
+              onClick={() => loadNextQuestion()}
               className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-emerald-400"
             >
-              السؤال التالي ←
+              سؤال جديد ←
             </button>
           )}
           <button
+            type="button"
             onClick={() => setShowHint((v) => !v)}
             className="flex items-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#10243f] px-4 py-2.5 text-xs font-bold text-sky-200 hover:text-white"
           >

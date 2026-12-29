@@ -91,45 +91,71 @@ export const SchematicView: React.FC<SchematicViewProps> = ({ simMode, simState,
         <p className="mb-3 text-sm font-bold text-sky-400">
           مخطط الدائرة الكهربائية — {simState.circuitMode === 'series' ? 'ربط التوالي' : simState.circuitMode === 'parallel' ? 'ربط التوازي' : simState.circuitMode === 'short' ? 'الدائرة القصيرة' : 'مقاومة مفردة'}
         </p>
-        <svg viewBox="0 0 600 260" className="w-full max-w-2xl rounded-xl border border-sky-500/20 bg-[#0d1f36] p-2">
-          <path d="M70 210 L70 50 L530 50" fill="none" stroke="#ef4444" strokeWidth="3" />
-          <path d="M530 50 L530 210 L70 210" fill="none" stroke="#2563eb" strokeWidth="3" />
+        <svg viewBox="0 0 600 280" className="w-full max-w-2xl rounded-xl border border-sky-500/20 bg-[#0d1f36] p-2">
+          {/* Main series loop: Battery(+) -> Switch -> Ammeter -> Load -> Battery(-) */}
+          <path d="M275 230 L70 230 L70 60 L190 60" fill="none" stroke="#ef4444" strokeWidth="3" />
+          <path d="M414 60 L530 60 L530 230 L325 230" fill="none" stroke="#2563eb" strokeWidth="3" />
           {/* Battery bottom */}
-          <rect x="275" y="196" width="50" height="28" fill="#0d1f36" />
-          <line x1="290" y1="190" x2="290" y2="230" stroke="#ef4444" strokeWidth="4" />
-          <line x1="308" y1="200" x2="308" y2="220" stroke="#2563eb" strokeWidth="2.5" />
-          <text x="300" y="246" fill="#fef08a" fontSize="14" textAnchor="middle">{simState.circuitVoltage} V</text>
-          {/* Ammeter left */}
-          <circle cx="70" cy="130" r="24" fill="#071120" stroke={simState.wrongAmmeterParallel ? '#ef4444' : '#eab308'} strokeWidth="3" />
-          <text x="70" y="135" fill="#f8fafc" fontSize="16" fontWeight="bold" textAnchor="middle">A</text>
-          <text x="106" y="135" fill="#fde047" fontSize="13">{I.toFixed(2)} A</text>
-          {/* Resistors top */}
+          <rect x="275" y="216" width="50" height="28" fill="#0d1f36" />
+          <line x1="290" y1="210" x2="290" y2="250" stroke="#ef4444" strokeWidth="4" />
+          <text x="278" y="212" fill="#fca5a5" fontSize="13" fontWeight="bold">+</text>
+          <line x1="308" y1="220" x2="308" y2="240" stroke="#2563eb" strokeWidth="2.5" />
+          <text x="316" y="214" fill="#93c5fd" fontSize="14" fontWeight="bold">−</text>
+          <text x="300" y="268" fill="#fef08a" fontSize="14" textAnchor="middle">{simState.circuitVoltage} V</text>
+          {/* Switch bottom-left */}
+          <rect x="130" y="220" width="60" height="20" fill="#0d1f36" />
+          <circle cx="135" cy="230" r="4" fill="#facc15" />
+          <circle cx="185" cy="230" r="4" fill="#facc15" />
+          <line
+            x1="135"
+            y1="230"
+            x2={simState.switchClosed ? 185 : 178}
+            y2={simState.switchClosed ? 230 : 210}
+            stroke="#facc15"
+            strokeWidth="3"
+          />
+          <text x="160" y="254" fill="#94a3b8" fontSize="11" textAnchor="middle">{simState.switchClosed ? 'مفتاح مغلق' : 'مفتاح مفتوح'}</text>
+          {/* Ammeter left (in series) */}
+          <circle cx="70" cy="145" r="24" fill="#071120" stroke={simState.wrongAmmeterParallel ? '#ef4444' : '#eab308'} strokeWidth="3" />
+          <text x="70" y="150" fill="#f8fafc" fontSize="16" fontWeight="bold" textAnchor="middle">A</text>
+          <text x="104" y="150" fill="#fde047" fontSize="13">{I.toFixed(2)} A</text>
+          {/* Resistors / Bulbs top */}
           {simState.circuitMode === 'parallel' ? (
             <>
-              <rect x="210" y="34" width="76" height="32" fill="#1e3a5f" stroke="#ef4444" strokeWidth="2.5" rx="4" />
-              <text x="248" y="55" fill="#fff" fontSize="13" textAnchor="middle">R₁={simState.r1Ohm}Ω</text>
-              <path d="M170 50 L170 105 L420 105 L420 50" stroke="#2563eb" strokeWidth="3" fill="none" />
-              <rect x="210" y="89" width="76" height="32" fill="#1e3a5f" stroke="#ef4444" strokeWidth="2.5" rx="4" />
-              <text x="248" y="110" fill="#fff" fontSize="13" textAnchor="middle">R₂={simState.r2Ohm}Ω</text>
+              <rect x="260" y="44" width="84" height="32" fill="#1e3a5f" stroke="#ef4444" strokeWidth="2.5" rx="4" />
+              <text x="302" y="65" fill="#fff" fontSize="13" textAnchor="middle">R₁={simState.r1Ohm}Ω</text>
+              <path d="M190 60 L260 60 M344 60 L414 60" stroke="#ef4444" strokeWidth="3" fill="none" />
+              <path d="M190 60 L190 112 L260 112" stroke="#ef4444" strokeWidth="3" fill="none" />
+              <path d="M344 112 L414 112 L414 60" stroke="#2563eb" strokeWidth="3" fill="none" />
+              <rect x="260" y="96" width="84" height="32" fill="#1e3a5f" stroke="#2563eb" strokeWidth="2.5" rx="4" />
+              <text x="302" y="117" fill="#fff" fontSize="13" textAnchor="middle">R₂={simState.r2Ohm}Ω</text>
             </>
           ) : (
             <>
-              <rect x="190" y="34" width="84" height="32" fill="#1e3a5f" stroke="#f97316" strokeWidth="2.5" rx="4" />
-              <text x="232" y="55" fill="#fff" fontSize="13" textAnchor="middle">R₁={simState.r1Ohm}Ω</text>
-              {simState.circuitMode !== 'single' && (
+              <rect x="190" y="44" width="84" height="32" fill="#1e3a5f" stroke="#f97316" strokeWidth="2.5" rx="4" />
+              <text x="232" y="65" fill="#fff" fontSize="13" textAnchor="middle">R₁={simState.r1Ohm}Ω</text>
+              {simState.circuitMode !== 'single' ? (
                 <>
-                  <rect x="330" y="34" width="84" height="32" fill="#1e3a5f" stroke="#f97316" strokeWidth="2.5" rx="4" />
-                  <text x="372" y="55" fill="#fff" fontSize="13" textAnchor="middle">R₂={simState.r2Ohm}Ω</text>
+                  <line x1="274" y1="60" x2="330" y2="60" stroke="#f97316" strokeWidth="3" />
+                  <rect x="330" y="44" width="84" height="32" fill="#1e3a5f" stroke="#f97316" strokeWidth="2.5" rx="4" />
+                  <text x="372" y="65" fill="#fff" fontSize="13" textAnchor="middle">R₂={simState.r2Ohm}Ω</text>
                 </>
+              ) : (
+                <line x1="274" y1="60" x2="414" y2="60" stroke="#2563eb" strokeWidth="3" />
               )}
               {simState.circuitMode === 'short' && (
-                <path d="M175 50 Q232 10 290 50" stroke="#ef4444" strokeWidth="4" fill="none" />
+                <path d="M175 60 Q232 14 290 60" stroke="#ef4444" strokeWidth="4" fill="none" />
               )}
             </>
           )}
-          {/* Voltmeter badge */}
-          <circle cx="530" cy="130" r="24" fill="#071120" stroke="#38bdf8" strokeWidth="3" />
-          <text x="530" y="135" fill="#f8fafc" fontSize="16" fontWeight="bold" textAnchor="middle">V</text>
+          {/* Voltmeter connected IN PARALLEL across load with 2 leads (+ red, - blue) */}
+          <path d="M170 60 L170 165 L276 165" fill="none" stroke="#ef4444" strokeWidth="2.5" strokeDasharray="5 3" />
+          <path d="M434 60 L434 165 L324 165" fill="none" stroke="#2563eb" strokeWidth="2.5" strokeDasharray="5 3" />
+          <circle cx="170" cy="60" r="4.5" fill="#ef4444" />
+          <circle cx="434" cy="60" r="4.5" fill="#2563eb" />
+          <circle cx="300" cy="165" r="24" fill="#071120" stroke="#38bdf8" strokeWidth="3" />
+          <text x="300" y="170" fill="#f8fafc" fontSize="16" fontWeight="bold" textAnchor="middle">V</text>
+          <text x="300" y="202" fill="#38bdf8" fontSize="12" textAnchor="middle">{simState.switchClosed ? simState.circuitVoltage.toFixed(1) : '0.0'} V</text>
         </svg>
         <p className="mt-3 text-xs text-slate-300">
           المقاومة المكافئة: <span className="font-mono-num font-bold text-sky-400">{req.toFixed(2)} Ω</span>

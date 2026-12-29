@@ -100,9 +100,22 @@ const INITIAL_SIM_STATE: LabSimState = {
   altitudeKm: 25,
   waveType: 'sky',
   isRunning: true,
+
+  eddyPlateType: 'solid',
+  acFreqHz: 50,
+  inductorCoreIn: true,
+  opticsSlitMm: 0.4,
+  opticsAngleDeg: 30,
+  opticsWavelengthNm: 632,
+  stoppingVoltage: 0.5,
+  diodeBias: 'forward',
+  transistorIbUa: 40,
+  laserPumpPct: 85,
+  radiationShield: 'none',
 };
 
 const ACTIVITY_PRESETS: Record<string, Partial<LabSimState>> = {
+  // Grade 3 - Chapters 1 to 5
   ch1_charges_attraction_repulsion: { chargeMethod: 'friction', rodPolarity: 'negative' },
   electrostatics_charging: { chargeMethod: 'induction', rodPolarity: 'negative' },
   electroscope_lab: { chargeMethod: 'contact', rodPolarity: 'negative', electroscopeBaseCharge: 'neutral' },
@@ -122,6 +135,45 @@ const ACTIVITY_PRESETS: Record<string, Partial<LabSimState>> = {
   ch4_simple_galvanic_cell: { cellType: 'voltaic', acidConcentration: 0.9 },
   power_safety_lab: { circuitVoltage: 6, mainsAppliances: { heater: false, iron: false, washer: false, lamp: true, fan: false } },
   ch5_home_appliances_power: { mainsAppliances: { heater: true, iron: true, washer: true, lamp: true, fan: true }, fuseLimitA: 10 },
+
+  // Grade 3 - Chapters 6 to 9
+  electromagnetism_oersted: { emCurrentA: 3.5, emTurns: 80, emReversed: false },
+  ch6_straight_wire_field: { emCurrentA: 4.0, emTurns: 40, emReversed: false },
+  ch6_circular_loop_field: { emCurrentA: 4.5, emTurns: 120, emReversed: false },
+  ch6_induced_current_wire: { genType: 'ac', genSpeedRpm: 120, isRunning: true },
+  electromagnetic_induction: { genType: 'ac', genSpeedRpm: 180, isRunning: true },
+  transformer_lab: { trSourceType: 'ac', trV1: 220, trN1: 500, trN2: 1000, isRunning: true },
+  energy_sources_lab: { energySource: 'solar', sunIntensity: 85, windSpeedMs: 7.5, waterHeadM: 60, isRunning: true },
+  atmosphere_waves_lab: { altitudeKm: 25, waveType: 'sky' },
+
+  // Grade 6 - Chapters 1 to 9
+  g6_cap_dielectric: { rcVoltage: 12, rcResistanceKOhm: 2, rcCapacitanceUf: 470, rcSwitch: 'charge' },
+  g6_cap_area: { rcVoltage: 12, rcResistanceKOhm: 2, rcCapacitanceUf: 680, rcSwitch: 'charge' },
+  g6_cap_distance: { rcVoltage: 12, rcResistanceKOhm: 2, rcCapacitanceUf: 1000, rcSwitch: 'charge' },
+  g6_rc_charge: { rcVoltage: 12, rcResistanceKOhm: 4, rcCapacitanceUf: 470, rcSwitch: 'charge', rcVc: 0 },
+  g6_rc_discharge: { rcVoltage: 12, rcResistanceKOhm: 4, rcCapacitanceUf: 470, rcSwitch: 'discharge', rcVc: 12 },
+  g6_faraday_induction: { genType: 'ac', genSpeedRpm: 160, isRunning: true },
+  g6_eddy_currents: { magnetStrength: 1.4, barrierType: 'cardboard', showIronFilings: false },
+  g6_self_induction: { emCurrentA: 4.0, emTurns: 140, emReversed: false },
+  g6_ac_xl_freq: { trSourceType: 'ac', trV1: 220, trN1: 400, trN2: 400, isRunning: true },
+  g6_ac_xl_inductance: { trSourceType: 'ac', trV1: 220, trN1: 500, trN2: 800, isRunning: true },
+  g6_ac_xc_freq: { rcVoltage: 12, rcResistanceKOhm: 2, rcCapacitanceUf: 330, rcSwitch: 'charge' },
+  g6_ac_xc_cap: { rcVoltage: 12, rcResistanceKOhm: 2, rcCapacitanceUf: 680, rcSwitch: 'charge' },
+  g6_hertz_waves: { altitudeKm: 200, waveType: 'microwave' },
+  g6_wave_interference: { altitudeKm: 120, waveType: 'sky' },
+  g6_young_slits: { altitudeKm: 150, waveType: 'sky' },
+  g6_diffraction: { altitudeKm: 140, waveType: 'sky' },
+  g6_wave_polarization: { altitudeKm: 100, waveType: 'ground' },
+  g6_polarization: { energySource: 'solar', sunIntensity: 90, isRunning: true },
+  g6_polarizer_intensity: { energySource: 'solar', sunIntensity: 65, isRunning: true },
+  g6_brewster: { energySource: 'solar', sunIntensity: 80, isRunning: true },
+  g6_photoelectric: { energySource: 'solar', sunIntensity: 95, isRunning: true },
+  g6_heisenberg: { altitudeKm: 450, waveType: 'microwave' },
+  g6_pn_diode: { circuitMode: 'single', circuitVoltage: 6, r1Ohm: 4 },
+  g6_transistor: { circuitMode: 'parallel', circuitVoltage: 9, r1Ohm: 4, r2Ohm: 8 },
+  g6_atomic_spectra: { energySource: 'solar', sunIntensity: 100, isRunning: true },
+  g6_laser_principle: { energySource: 'solar', sunIntensity: 100, isRunning: true },
+  g6_nuclear_decay: { cellType: 'voltaic', acidConcentration: 0.95, isRunning: true },
 };
 
 function getActivityPreset(expId: string): LabSimState {

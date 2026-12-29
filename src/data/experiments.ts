@@ -17,7 +17,16 @@ export type SimulationMode =
   | 'electromagnetic_induction'
   | 'transformer_lab'
   | 'energy_sources_lab'
-  | 'atmosphere_waves_lab';
+  | 'atmosphere_waves_lab'
+  | 'g6_eddy_currents'
+  | 'g6_self_induction'
+  | 'g6_ac_inductor_lab'
+  | 'g6_hertz_waves_lab'
+  | 'g6_optics_lab'
+  | 'g6_modern_physics_lab'
+  | 'g6_electronics_lab'
+  | 'g6_spectra_laser_lab'
+  | 'g6_nuclear_lab';
 
 export interface ExperimentCardData {
   id: string;

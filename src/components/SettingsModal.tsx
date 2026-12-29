@@ -39,7 +39,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div
         dir="rtl"
-        className="w-full max-w-lg rounded-3xl border border-sky-500/30 bg-[#081526] p-5 shadow-2xl"
+        className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl border border-sky-500/30 bg-[#081526] p-5 shadow-2xl"
       >
         <div className="mb-4 flex items-center justify-between border-b border-sky-500/20 pb-3">
           <div className="flex items-center gap-2">
@@ -181,3 +181,4 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     </div>
   );
 };
+

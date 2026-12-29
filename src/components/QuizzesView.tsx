@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Bot,
@@ -11,7 +11,12 @@ import {
   Star,
   XCircle,
 } from 'lucide-react';
-import { QUIZ_CHAPTER_NAMES, QUIZ_QUESTIONS, QuestionType, QuizQuestion } from '../data/quizzesAndProblems';
+import {
+  QuestionType,
+  QuizQuestion,
+  getQuizChapterNames,
+  getQuizQuestions,
+} from '../data/quizzesAndProblems';
 import { CurriculumGrade, QuizAttempt } from '../services/storage';
 import { InfiniteQuestionsPanel } from './InfiniteQuestionsPanel';
 import { DeviceMode } from './VirtualLabView';
@@ -85,12 +90,25 @@ export const QuizzesView: React.FC<QuizzesViewProps> = ({
   const [shuffleSeed, setShuffleSeed] = useState(0);
 
   const isSmart = deviceMode === 'smartboard';
+  const gradeQuestions = useMemo(() => getQuizQuestions(grade), [grade]);
+  const gradeChapterNames = useMemo(() => getQuizChapterNames(grade), [grade]);
+
+  useEffect(() => {
+    setChapterFilter(1);
+    setTypeFilter('all');
+    setAnswers({});
+    setCheckedPracticeIds([]);
+    setRevealedOpen([]);
+    setShownHints([]);
+    setSubmitted(false);
+    setOnlyMistakes(false);
+  }, [grade]);
 
   const baseQuestions = useMemo(() => {
     const byChapter =
       chapterFilter === 'ministerial'
-        ? QUIZ_QUESTIONS.filter((q) => q.isMinisterial)
-        : QUIZ_QUESTIONS.filter((q) => q.chapterId === chapterFilter);
+        ? gradeQuestions.filter((q) => q.isMinisterial)
+        : gradeQuestions.filter((q) => q.chapterId === chapterFilter);
     const byType = typeFilter === 'all' ? byChapter : byChapter.filter((q) => q.type === typeFilter);
     if (!shuffleSeed) return byType;
     const copy = [...byType];
@@ -99,7 +117,7 @@ export const QuizzesView: React.FC<QuizzesViewProps> = ({
       [copy[i], copy[j]] = [copy[j], copy[i]];
     }
     return copy;
-  }, [chapterFilter, typeFilter, shuffleSeed]);
+  }, [gradeQuestions, chapterFilter, typeFilter, shuffleSeed]);
 
   const objectiveQuestions = useMemo(
     () => baseQuestions.filter((q) => q.type === 'mcq' || q.type === 'tf' || q.type === 'fill'),
@@ -159,7 +177,7 @@ export const QuizzesView: React.FC<QuizzesViewProps> = ({
         <div>
           <h1 className={`${isSmart ? 'text-2xl' : 'text-xl'} flex items-center gap-2 font-extrabold text-white`}>
             <Award className="h-6 w-6 text-amber-400" />
-            بنك الاختبارات والتحدي الوزاري ({QUIZ_QUESTIONS.length} سؤال)
+            بنك الاختبارات والتحدي الوزاري ({gradeQuestions.length} سؤال)
           </h1>
           <p className="mt-1 text-xs text-slate-400">
             منظّم بدقة لكل فصل على حدة — اختيار من متعدد، صح وخطأ، فراغات، تعاليل، تعاريف ومسائل
@@ -238,7 +256,7 @@ export const QuizzesView: React.FC<QuizzesViewProps> = ({
       {/* Strict Per-Chapter Selector */}
       <div className="flex gap-2 overflow-x-auto pb-1">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((ch) => {
-          const count = QUIZ_QUESTIONS.filter((q) => q.chapterId === ch).length;
+          const count = gradeQuestions.filter((q) => q.chapterId === ch).length;
           return (
             <button
               key={ch}
@@ -268,7 +286,7 @@ export const QuizzesView: React.FC<QuizzesViewProps> = ({
           }`}
         >
           <Star className="h-3.5 w-3.5" />
-          التحدي الوزاري ({QUIZ_QUESTIONS.filter((q) => q.isMinisterial).length})
+          التحدي الوزاري ({gradeQuestions.filter((q) => q.isMinisterial).length})
         </button>
       </div>
 
@@ -277,7 +295,7 @@ export const QuizzesView: React.FC<QuizzesViewProps> = ({
         <div className="text-sm font-extrabold text-sky-300">
           {chapterFilter === 'ministerial'
             ? 'أسئلة التحدي الوزاري المختارة من الفصول (1–9)'
-            : QUIZ_CHAPTER_NAMES[chapterFilter]}
+            : gradeChapterNames[chapterFilter]}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {(Object.keys(TYPE_LABELS) as ('all' | QuestionType)[]).map((t) => (

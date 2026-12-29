@@ -367,6 +367,17 @@ export default function App() {
         onResetProgress={handleResetProgress}
       />
 
+      {/* Bottom Bar for Developers (الشريط اللي جوة) */}
+      <div className="border-t border-sky-500/20 bg-[#060f1c] py-2 px-4 text-center text-xs text-slate-300 no-print pb-16 md:pb-2">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-center gap-2">
+          <span className="text-slate-400">إعداد المطورين:</span>
+          <span className="font-extrabold text-white">باقر احمد · مصطفى عبد موسى · حسن محمد</span>
+          <span className="hidden sm:inline text-sky-500">|</span>
+          <span className="text-slate-400">بإشراف:</span>
+          <span className="font-extrabold text-amber-400">الأستاذ أحمد إبراهيم</span>
+        </div>
+      </div>
+
       {/* Mobile Bottom Navigation Bar */}
       <nav
         className={`fixed right-0 bottom-0 left-0 z-40 border-t border-sky-500/20 bg-[#081526] px-1 py-1.5 shadow-[0_-6px_20px_rgba(0,0,0,0.45)] no-print ${

@@ -193,7 +193,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط (2): تقليل تأثير التيارات الدوامة (صفيحة مقطّعة كأسنان المشط)',
     pageBook: 66,
     pageLabel: 'السادس العلمي · الفصل 2 · ص 66–67',
-    simMode: 'magnetism_field',
+    simMode: 'g6_eddy_currents',
     objective: 'توضيح تأثير التيارات الدوامة في كبح حركة صفيحة كاملة وكيفية تقليلها باستخدام صفيحة مقطّعة كأسنان المشط.',
     tools: ['بندولان من صفائح ألومنيوم متماثلة (كاملة وأخرى مقطّعة كأسنان المشط)', 'مغناطيس دائم قوي'],
     steps: [
@@ -210,7 +210,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط (3): تولّد القوة الدافعة المحتثة الذاتية',
     pageBook: 77,
     pageLabel: 'السادس العلمي · الفصل 2 · ص 77',
-    simMode: 'electromagnetism_oersted',
+    simMode: 'g6_self_induction',
     objective: 'بيان تولّد قوة دافعة ذاتية كبيرة في ملف عند فتح دائرته بسبب التلاشي السريع للتيار.',
     tools: ['بطارية 9V', 'ملف ذو قلب من الحديد المطاوع', 'مصباح نيون (يتطلب ~80V)', 'مفتاح كهربائي', 'أسلاك (موجب أحمر / سالب أزرق)'],
     steps: [
@@ -230,7 +230,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط (1): تأثير تغيّر تردد التيار (f) في رادة الحث (XL)',
     pageBook: 101,
     pageLabel: 'السادس العلمي · الفصل 3 · ص 101',
-    simMode: 'transformer_lab',
+    simMode: 'g6_ac_inductor_lab',
     objective: 'إثبات التناسب الطردي بين رادة الحث وتردد مصدر التيار المتناوب.',
     tools: ['مذبذب كهربائي متغير التردد', 'أميتر وفولطميتر', 'ملف مهمل المقاومة (محث)', 'مفتاح'],
     steps: [
@@ -247,7 +247,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط (2): تأثير معامل الحث الذاتي (L) في رادة الحث (XL)',
     pageBook: 101,
     pageLabel: 'السادس العلمي · الفصل 3 · ص 101–102',
-    simMode: 'transformer_lab',
+    simMode: 'g6_ac_inductor_lab',
     objective: 'إثبات التناسب الطردي بين رادة الحث ومعامل الحث الذاتي للملف.',
     tools: ['مصدر تيار متناوب ثابت التردد', 'ملف مجوّف وقلب من الحديد المطاوع', 'أميتر وفولطميتر'],
     steps: [
@@ -300,7 +300,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط تفاعلي: تجربة هيرتز لتوليد واستقبال الموجات الكهرومغناطيسية (شكل 6)',
     pageBook: 135,
     pageLabel: 'السادس العلمي · الفصل 4 · ص 135',
-    simMode: 'atmosphere_waves_lab',
+    simMode: 'g6_hertz_waves_lab',
     objective: 'إثبات توليد الموجات الكهرومغناطيسية واستقبالها بالرنين عملياً كما نفّذها هيرتز.',
     tools: ['مولد شرارة (مرسل)', 'حلقة معدنية ذات فجوة صغيرة (مستقبل)', 'هوائي ثنائي القطب'],
     steps: [
@@ -321,7 +321,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط (1): تداخل الموجات (حوض المويجات)',
     pageBook: 153,
     pageLabel: 'السادس العلمي · الفصل 5 · ص 153–154',
-    simMode: 'atmosphere_waves_lab',
+    simMode: 'g6_optics_lab',
     objective: 'مشاهدة التداخل البنّاء والهدّام لموجتين متشاكهتين صادرتين عن مصدرين نقطيين.',
     tools: ['حوض المويجات', 'مجهز قدرة', 'هزاز برأسين مدببين متشاكهين S₁ و S₂'],
     steps: [
@@ -338,7 +338,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط تفاعلي: تجربة شقي يونغ وقياس الطول الموجي للضوء',
     pageBook: 157,
     pageLabel: 'السادس العلمي · الفصل 5 · ص 157–160',
-    simMode: 'atmosphere_waves_lab',
+    simMode: 'g6_optics_lab',
     objective: 'إثبات الطبيعة الموجية للضوء وحساب الطول الموجي λ من تباعد الهدب.',
     tools: ['مصدر ضوء أحادي اللون (ليزر)', 'حاجز ذو شقين متقاربين (البعد بينهما d)', 'شاشة على بُعد L'],
     steps: [
@@ -357,7 +357,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط (2): حيود الضوء (لوح زجاجي مطلي بالأسود ودبوس)',
     pageBook: 162,
     pageLabel: 'السادس العلمي · الفصل 5 · ص 162–163',
-    simMode: 'atmosphere_waves_lab',
+    simMode: 'g6_optics_lab',
     objective: 'ملاحظة انحناء الموجات الضوئية وتكوّن هدب مركزي عريض مضيء عند مرورها بشق ضيق.',
     tools: ['لوح زجاجي مطلي بطبقة سوداء رقيقة', 'دبوس لرسم شق رفيع', 'مصدر ضوئي أحادي اللون', 'شاشة'],
     steps: [
@@ -374,7 +374,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط (3): استقطاب الموجات (حبل وحاجز ذو شق)',
     pageBook: 165,
     pageLabel: 'السادس العلمي · الفصل 5 · ص 165',
-    simMode: 'atmosphere_waves_lab',
+    simMode: 'g6_optics_lab',
     objective: 'توضيح مفهوم الاستقطاب الميكانيكي للموجات المستعرضة باستخدام حبل وحاجز ذي شق.',
     tools: ['حبل مرن طويل', 'حاجز ذو شق طولي'],
     steps: [
@@ -391,7 +391,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط (4): استقطاب موجات الضوء (شريحتا تورمالين)',
     pageBook: 166,
     pageLabel: 'السادس العلمي · الفصل 5 · ص 166',
-    simMode: 'energy_sources_lab',
+    simMode: 'g6_optics_lab',
     objective: 'إثبات أن موجات الضوء هي موجات مستعرضة وليست طولية.',
     tools: ['مصدر ضوء غير مستقطب', 'شريحتا تورمالين (مستقطب ومحلل)'],
     steps: [
@@ -408,7 +408,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط (5): المادة المستقطبة وشدة الضوء النافذ (خلية ضوئية وتورمالين)',
     pageBook: 167,
     pageLabel: 'السادس العلمي · الفصل 5 · ص 167',
-    simMode: 'energy_sources_lab',
+    simMode: 'g6_optics_lab',
     objective: 'دراسة تغيّر شدة الضوء النافذ من محلل مع تغيّر زاوية الدوران باستخدام خلية ضوئية.',
     tools: ['مصدر ضوئي', 'شريحتا تورمالين', 'خلية ضوئية', 'أميتر قياس التيار'],
     steps: [
@@ -425,7 +425,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط تفاعلي: الاستقطاب بالانعكاس وزاوية بروستر',
     pageBook: 168,
     pageLabel: 'السادس العلمي · الفصل 5 · ص 168–169',
-    simMode: 'energy_sources_lab',
+    simMode: 'g6_optics_lab',
     objective: 'دراسة استقطاب الضوء المنعكس عن سطح عاكس عازل عند زاوية بروستر.',
     tools: ['مصدر ضوئي', 'لوح زجاجي غير مطلي', 'شريحة محلل (تورمالين)'],
     steps: [
@@ -445,7 +445,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط: دراسة الظاهرة الكهروضوئية',
     pageBook: 180,
     pageLabel: 'السادس العلمي · الفصل 6 · ص 180–181',
-    simMode: 'energy_sources_lab',
+    simMode: 'g6_modern_physics_lab',
     objective: 'دراسة تأثير شدة الضوء وتردد الضوء الساقط في التيار الكهروضوئي وجهد القطع.',
     tools: ['خلية كهروضوئية مفرغة', 'مصدر ضوئي متغير الشدة والتردد', 'أميتر وفولطميتر', 'مصدر جهد مستمر متغير'],
     steps: [
@@ -462,7 +462,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط تفاعلي: مبدأ اللادقة لهايزنبرغ والنسبية الخاصة (عامل لورنتز γ)',
     pageBook: 191,
     pageLabel: 'السادس العلمي · الفصل 6 · ص 191–195',
-    simMode: 'atmosphere_waves_lab',
+    simMode: 'g6_modern_physics_lab',
     objective: 'استكشاف العلاقة العكسية بين Δx وΔp، وتمدد الزمن وانكماش الطول مع اقتراب السرعة v من سرعة الضوء c.',
     tools: ['محاكاة تفاعلية'],
     steps: [
@@ -482,7 +482,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط تفاعلي: الانحياز الأمامي والعكسي للثنائي البلوري (PN Junction)',
     pageBook: 212,
     pageLabel: 'السادس العلمي · الفصل 7 · ص 212–213',
-    simMode: 'circuit_ohms_law',
+    simMode: 'g6_electronics_lab',
     objective: 'مقارنة سلوك الثنائي البلوري في الانحياز الأمامي والعكسي.',
     tools: ['ثنائي بلوري PN', 'بطارية مستمرة', 'مقاومة حماية', 'أميتر رقمي', 'أسلاك (موجب أحمر / سالب أزرق)'],
     steps: [
@@ -500,7 +500,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط تفاعلي: الترانزستور كمضخم وكمفتاح إلكتروني',
     pageBook: 219,
     pageLabel: 'السادس العلمي · الفصل 7 · ص 219–221',
-    simMode: 'circuit_ohms_law',
+    simMode: 'g6_electronics_lab',
     objective: 'بيان كيف يتحكم تيار قاعدة صغير (IB) في تيار جامع كبير (IC).',
     tools: ['ترانزستور NPN', 'مصدر جهد للقاعدة ومصدر للجامع', 'مقياس تيار'],
     steps: [
@@ -519,7 +519,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط: أنواع الأطياف (المستمر والخطي والامتصاص)',
     pageBook: 233,
     pageLabel: 'السادس العلمي · الفصل 8 · ص 233',
-    simMode: 'energy_sources_lab',
+    simMode: 'g6_spectra_laser_lab',
     objective: 'التمييز بين الطيف المستمر وطيف الانبعاث الخطي وطيف الامتصاص.',
     tools: ['موشور زجاجي', 'حاجز ذو شق', 'شاشة', 'مصباح خيطي', 'أنابيب غاز (نيون/هيدروجين/زئبق)'],
     steps: [
@@ -536,7 +536,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط تفاعلي: آلية عمل الليزر والتوزيع المعكوس',
     pageBook: 244,
     pageLabel: 'السادس العلمي · الفصل 8 · ص 244–250',
-    simMode: 'energy_sources_lab',
+    simMode: 'g6_spectra_laser_lab',
     objective: 'فهم الفرق بين الانبعاث التلقائي والمحفّز وخصائص شعاع الليزر.',
     tools: ['نموذج مرنان ليزر تفاعلي'],
     steps: [
@@ -555,7 +555,7 @@ export const GRADE6_ACTIVITIES: ExperimentCardData[] = [
     title: 'نشاط تفاعلي: الانحلال الإشعاعي (α, β, γ) وقدرة النفوذ والتأين',
     pageBook: 265,
     pageLabel: 'السادس العلمي · الفصل 9 · ص 265–270',
-    simMode: 'battery_lemon_cell',
+    simMode: 'g6_nuclear_lab',
     objective: 'فهم تناقص عدد النوى المشعّة مع الزمن ومقارنة قدرة نفوذ أشعة ألفا وبيتا وكاما.',
     tools: ['محاكاة نظائر مشعّة وحواجز ورق/ألومنيوم/رصاص'],
     steps: [
