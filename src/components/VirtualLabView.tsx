@@ -886,7 +886,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
           </aside>
 
           {/* Interactive 3D Viewport Stage */}
-          <div className={`relative flex flex-col overflow-hidden rounded-2xl border border-sky-500/25 bg-[#071120] ${isMobile ? 'order-1 h-[360px]' : 'order-2 min-h-[430px]'} ${fullscreen ? 'flex-1' : ''}`}>
+          <div className={`relative flex flex-col overflow-hidden rounded-2xl border border-sky-500/25 bg-[#071120] ${isMobile ? 'order-1 h-[360px] shrink-0' : `order-2 min-h-[430px] ${fullscreen ? 'flex-1' : ''}`}`}>
             {/* Non-overlapping top overlay row: Experiment title badge + camera toolbar */}
             <div className="pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1 rounded-xl border border-sky-400/40 bg-[#071120]/90 px-2.5 py-1.5 shadow-lg">

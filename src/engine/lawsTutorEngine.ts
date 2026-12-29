@@ -283,6 +283,20 @@ export function buildLawBreakdown(ctx: LawInputContext): LawTutorBreakdown {
       }
 
       // Parallel
+      if (rVals.length === 0) {
+        return {
+          physicalIdea:
+            'في ربط التوازي، لكل مقاومة سلك خاص متصل مباشرة بالبطارية، لذلك فرق الجهد متساوٍ للجميع. أدخل قيمة موجبة لمقاومة واحدة على الأقل لبدء الشرح الحسابي.',
+          mathTricks: ['أدخل قيماً موجبة للمقاومات (مثلاً 6 Ω و 12 Ω) لتظهر لك خطوات توحيد المقامات وقلب الكسر.'],
+          unitWhy: ['المقاومة تُقاس بالأوم (Ω) ويجب أن تكون قيمة موجبة أكبر من الصفر.'],
+          commonMistakes: ['نسيان قلب الكسر في الخطوة الأخيرة (ترك الناتج 1/Req بدل Req).'],
+          selfCheck: {
+            question: 'ماذا يحدث للمقاومة المكافئة عند ربط مقاومتين متساويتين (مثل 6 Ω و 6 Ω) على التوازي؟',
+            answer: 'تصبح نصف إحداهما (3 Ω)',
+            reason: 'في التوازي لمقاومتين متساويتين: Req = R / n = 6 / 2 = 3 Ω.',
+          },
+        };
+      }
       const common = rVals.length >= 2 ? rVals.reduce((acc, val) => lcm(acc, val), 1) : rVals[0] || 1;
       const numSum = rVals.reduce((acc, val) => acc + common / val, 0);
       const req = numSum > 0 ? common / numSum : 0;

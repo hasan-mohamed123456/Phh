@@ -71,81 +71,59 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
     setCanRedo(redoStackRef.current.length > 0);
   };
 
-  const paintBackground = useCallback((ctx: CanvasRenderingContext2D, w: number, h: number, bg: BoardBg) => {
-    const info = BG_STYLES[bg];
-    ctx.save();
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = info.color;
-    ctx.fillRect(0, 0, w, h);
+  // Clear stale undo/redo snapshots when opening a fresh whiteboard session
+  useEffect(() => {
+    if (open) {
+      undoStackRef.current = [];
+      redoStackRef.current = [];
+      syncHistoryFlags();
+    }
+  }, [open]);
 
-    if (bg === 'grid') {
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
-      ctx.lineWidth = 1;
-      const step = 28;
-      for (let x = step; x < w; x += step) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, h);
-        ctx.stroke();
-      }
-      for (let y = step; y < h; y += step) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-        ctx.stroke();
+  // Size transparent strokes canvas cleanly without wiping existing strokes
+  const resizeCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+
+    const rect = container.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(rect.width * dpr);
+    const targetH = Math.round(rect.height * dpr);
+
+    if (canvas.width === targetW && canvas.height === targetH) return;
+
+    let savedUrl: string | null = null;
+    if (canvas.width > 0 && canvas.height > 0) {
+      try {
+        savedUrl = canvas.toDataURL('image/png');
+      } catch {
+        savedUrl = null;
       }
     }
-    ctx.restore();
+
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, rect.width, rect.height);
+
+    if (savedUrl) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, rect.width, rect.height);
+      };
+      img.src = savedUrl;
+    }
   }, []);
-
-  // Size canvas cleanly to container without wiping existing strokes
-  const resizeCanvas = useCallback(
-    (preserveContent: boolean) => {
-      const canvas = canvasRef.current;
-      const container = containerRef.current;
-      if (!canvas || !container) return;
-
-      const rect = container.getBoundingClientRect();
-      if (rect.width < 10 || rect.height < 10) return;
-
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const targetW = Math.round(rect.width * dpr);
-      const targetH = Math.round(rect.height * dpr);
-
-      if (canvas.width === targetW && canvas.height === targetH) return;
-
-      let savedUrl: string | null = null;
-      if (preserveContent && canvas.width > 0 && canvas.height > 0) {
-        try {
-          savedUrl = canvas.toDataURL('image/png');
-        } catch {
-          savedUrl = null;
-        }
-      }
-
-      canvas.width = targetW;
-      canvas.height = targetH;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      paintBackground(ctx, rect.width, rect.height, boardBg);
-
-      if (savedUrl) {
-        const img = new Image();
-        img.onload = () => {
-          ctx.drawImage(img, 0, 0, rect.width, rect.height);
-        };
-        img.src = savedUrl;
-      }
-    },
-    [boardBg, paintBackground]
-  );
 
   useEffect(() => {
     if (!open) return;
-    const t = window.setTimeout(() => resizeCanvas(true), 40);
-    const onResize = () => resizeCanvas(true);
+    const t = window.setTimeout(() => resizeCanvas(), 40);
+    const onResize = () => resizeCanvas();
     window.addEventListener('resize', onResize);
     return () => {
       window.clearTimeout(t);
@@ -160,14 +138,6 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
     } else if (nextBg !== 'white' && color === '#0f172a') {
       setColor('#ffffff');
     }
-    const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const rect = container.getBoundingClientRect();
-    pushUndoSnapshot();
-    paintBackground(ctx, rect.width, rect.height, nextBg);
   };
 
   const pushUndoSnapshot = () => {
@@ -193,6 +163,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
     const img = new Image();
     img.onload = () => {
       ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.restore();
@@ -227,15 +198,48 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
     if (!ctx) return;
     const rect = container.getBoundingClientRect();
     pushUndoSnapshot();
-    paintBackground(ctx, rect.width, rect.height, boardBg);
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    ctx.restore();
   };
 
+  // Composite board background + optional grid + transparent strokes into a single PNG download
   const handleDownload = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = canvas.width;
+    exportCanvas.height = canvas.height;
+    const ectx = exportCanvas.getContext('2d');
+    if (!ectx) return;
+
+    ectx.fillStyle = BG_STYLES[boardBg].color;
+    ectx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+
+    if (boardBg === 'grid') {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const step = 28 * dpr;
+      ectx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+      ectx.lineWidth = Math.max(1, dpr);
+      for (let x = step; x < exportCanvas.width; x += step) {
+        ectx.beginPath();
+        ectx.moveTo(x, 0);
+        ectx.lineTo(x, exportCanvas.height);
+        ectx.stroke();
+      }
+      for (let y = step; y < exportCanvas.height; y += step) {
+        ectx.beginPath();
+        ectx.moveTo(0, y);
+        ectx.lineTo(exportCanvas.width, y);
+        ectx.stroke();
+      }
+    }
+
+    ectx.drawImage(canvas, 0, 0);
     const link = document.createElement('a');
     link.download = `physics-lab-board-${Date.now()}.png`;
-    link.href = canvas.toDataURL('image/png');
+    link.href = exportCanvas.toDataURL('image/png');
     link.click();
   };
 
@@ -265,9 +269,9 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     if (tool === 'eraser') {
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = BG_STYLES[boardBg].color;
-      ctx.lineWidth = Math.max(12, size * 4.5);
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+      ctx.lineWidth = Math.max(14, size * 4.5);
       ctx.globalAlpha = 1;
     } else if (tool === 'highlighter') {
       ctx.globalCompositeOperation = 'source-over';
@@ -301,6 +305,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
         ctx.putImageData(snapshotBeforeLineRef.current, 0, 0);
       }
       ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
       ctx.lineCap = 'round';
       ctx.strokeStyle = color;
       ctx.lineWidth = size;
@@ -317,14 +322,17 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     if (tool === 'eraser') {
-      ctx.strokeStyle = BG_STYLES[boardBg].color;
-      ctx.lineWidth = Math.max(12, size * 4.5);
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+      ctx.lineWidth = Math.max(14, size * 4.5);
       ctx.globalAlpha = 1;
     } else if (tool === 'highlighter') {
+      ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = color;
       ctx.lineWidth = Math.max(14, size * 3.5);
       ctx.globalAlpha = 0.28;
     } else {
+      ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = color;
       ctx.lineWidth = size;
       ctx.globalAlpha = 1;
@@ -430,7 +438,6 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
 
         {/* Tools & Colors Toolbar */}
         <div className="flex flex-col gap-2 border-b border-sky-500/20 bg-[#0a182c] px-3 py-2 sm:px-4">
-          {/* Row 1: Drawing Tools, Brush Size, Board Background */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1 rounded-xl border border-sky-500/20 bg-[#071120] p-1">
               {(
@@ -500,7 +507,6 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
             </div>
           </div>
 
-          {/* Row 2: Rich Color Palette + Custom Picker */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <span className="shrink-0 text-[11px] font-bold text-slate-400 ml-1">الألوان:</span>
             {COLOR_PALETTE.map((c) => {
@@ -539,11 +545,18 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
           </div>
         </div>
 
-        {/* Drawing Canvas */}
+        {/* Drawing Canvas sitting above lossless background + optional grid */}
         <div
           ref={containerRef}
           className="relative flex-1 overflow-hidden touch-none select-none"
-          style={{ backgroundColor: BG_STYLES[boardBg].color }}
+          style={{
+            backgroundColor: BG_STYLES[boardBg].color,
+            backgroundImage:
+              boardBg === 'grid'
+                ? 'linear-gradient(to right, rgba(56,189,248,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(56,189,248,0.14) 1px, transparent 1px)'
+                : undefined,
+            backgroundSize: boardBg === 'grid' ? '28px 28px' : undefined,
+          }}
         >
           <canvas
             ref={canvasRef}

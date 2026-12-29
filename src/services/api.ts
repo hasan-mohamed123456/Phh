@@ -15,6 +15,8 @@ export function isPackagedNativeApp(): boolean {
     loc.protocol === 'capacitor:' ||
     loc.protocol === 'tauri:' ||
     loc.protocol === 'file:' ||
+    loc.hostname === 'tauri.localhost' ||
+    loc.hostname.endsWith('.localhost') ||
     (loc.hostname === 'localhost' && !loc.port)
   );
 }
