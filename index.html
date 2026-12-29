@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <title>PHYSICS LAB — مختبر الفيزياء التفاعلي</title>
+    <title>PHYSICS LAB v1.2 — مختبر الفيزياء التفاعلي</title>
     <meta name="description" content="مختبر الفيزياء التفاعلي ثلاثي الأبعاد لطلاب الثالث المتوسط والسادس العلمي في العراق." />
-    <meta property="og:title" content="PHYSICS LAB — مختبر الفيزياء التفاعلي" />
+    <meta property="og:title" content="PHYSICS LAB v1.2 — مختبر الفيزياء التفاعلي" />
     <meta property="og:description" content="مختبر افتراضي ثلاثي الأبعاد وتجارب تفاعلية وحاسبة قوانين واختبارات شاملة لفيزياء الثالث المتوسط والسادس العلمي." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -24,6 +24,8 @@
       (function () {
         var loc = window.location;
         var isNative =
+          '__TAURI_INTERNALS__' in window ||
+          '__TAURI__' in window ||
           loc.protocol === 'capacitor:' ||
           loc.protocol === 'tauri:' ||
           loc.protocol === 'file:' ||

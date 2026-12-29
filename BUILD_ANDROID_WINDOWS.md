@@ -39,15 +39,20 @@ npx cap open android
 
 ---
 
-## 4. بناء تطبيق Windows (صيغة EXE) باستخدام Tauri
+## 4. بناء تطبيق Windows (صيغة EXE) باستخدام Tauri أو تحويل APK إلى EXE مباشرة
 المتطلبات: **Rust (`rustup`)** + **Visual Studio Build Tools (C++)** + **WebView2**.
 
+لبناء نسخة Windows مباشرةً من الكود:
 ```bash
 npm install -D @tauri-apps/cli
 npx tauri build
 ```
-ستجد ملف التثبيت والتنفيذ `.exe` / `.msi` في:
-`src-tauri/target/release/bundle/`.
+
+أو لتحويل ملف `.apk` جاهز مباشرةً إلى `.exe` (استخراج حزمة التطبيق من داخل الـ APK وتغليفها كبرنامج Windows):
+```bash
+npm run apk-to-exe -- path/to/PHYSICS-LAB-android-debug.apk
+```
+ستجد ملفات `.exe` (`PHYSICS-LAB-windows-setup.exe` و `PHYSICS-LAB-windows-portable.exe`) في مجلد `release-artifacts/`.
 
 ---
 

@@ -6,6 +6,9 @@
 
 export function isPackagedNativeApp(): boolean {
   if (typeof window === 'undefined') return false;
+  if ('__TAURI_INTERNALS__' in window || '__TAURI__' in window) {
+    return true;
+  }
   const loc = window.location;
   const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
   if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) {

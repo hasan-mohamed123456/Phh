@@ -8,5 +8,8 @@ coverage/
 !.env.example
 src-tauri/target/
 src-tauri/gen/
+src-tauri/.tauri-apk-override.json
 android/
+apk-input/
+release-artifacts/
 

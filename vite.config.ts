@@ -6,52 +6,56 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const isNativeBuild =
+    process.env.DISABLE_PWA === 'true' || Boolean(process.env.TAURI_ENV_PLATFORM);
+
   return {
     plugins: [
       react(),
       tailwindcss(),
-      VitePWA({
-        registerType: 'autoUpdate',
-        injectRegister: false,
-        includeAssets: ['favicon.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'],
-        manifest: {
-          id: '/',
-          name: 'PHYSICS LAB — المختبر التفاعلي',
-          short_name: 'PHYSICS LAB',
-          description: 'مختبر الفيزياء التفاعلي ثلاثي الأبعاد لطلاب الثالث المتوسط والسادس العلمي في العراق.',
-          theme_color: '#071120',
-          background_color: '#071120',
-          display: 'standalone',
-          dir: 'rtl',
-          lang: 'ar',
-          start_url: '/',
-          scope: '/',
-          icons: [
-            {
-              src: '/icon-192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/icon-512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any maskable',
-            },
-          ],
-        },
-        workbox: {
-          skipWaiting: true,
-          clientsClaim: true,
-          cleanupOutdatedCaches: true,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-        },
-        devOptions: {
-          enabled: false,
-        },
-      }),
+      !isNativeBuild &&
+        VitePWA({
+          registerType: 'autoUpdate',
+          injectRegister: false,
+          includeAssets: ['favicon.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'],
+          manifest: {
+            id: '/',
+            name: 'PHYSICS LAB — المختبر التفاعلي',
+            short_name: 'PHYSICS LAB',
+            description: 'مختبر الفيزياء التفاعلي ثلاثي الأبعاد لطلاب الثالث المتوسط والسادس العلمي في العراق.',
+            theme_color: '#071120',
+            background_color: '#071120',
+            display: 'standalone',
+            dir: 'rtl',
+            lang: 'ar',
+            start_url: '/',
+            scope: '/',
+            icons: [
+              {
+                src: '/icon-192.png',
+                sizes: '192x192',
+                type: 'image/png',
+                purpose: 'any',
+              },
+              {
+                src: '/icon-512.png',
+                sizes: '512x512',
+                type: 'image/png',
+                purpose: 'any maskable',
+              },
+            ],
+          },
+          workbox: {
+            skipWaiting: true,
+            clientsClaim: true,
+            cleanupOutdatedCaches: true,
+            globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+            maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          },
+          devOptions: {
+            enabled: false,
+          },
+        }),
       // Copies src/assets into dist/ so root-relative URLs still resolve in production builds.
       {
         name: 'copy-unbundled-src-assets',
@@ -79,17 +83,12 @@ export default defineConfig(() => {
             if (error) {
               return;
             }
-            const swPath = path.resolve(import.meta.dirname, 'dist', 'sw.js');
-            if (!fs.existsSync(swPath)) {
+            const distDir = path.resolve(import.meta.dirname, 'dist');
+            if (!fs.existsSync(distDir)) {
               return;
             }
-            const originalSw = fs.readFileSync(swPath, 'utf8');
-            if (originalSw.includes('Native WebView self-destruct guard')) {
-              return;
-            }
-            const guard = [
-              '// Native WebView self-destruct guard: clear legacy SW caches in Tauri/Capacitor',
-              'if (self.location.hostname === "tauri.localhost" || self.location.hostname.endsWith(".localhost") || self.location.protocol === "capacitor:" || self.location.protocol === "tauri:") {',
+            const swPath = path.resolve(distDir, 'sw.js');
+            const selfDestructBody = [
               '  self.addEventListener("install", function () { self.skipWaiting(); });',
               '  self.addEventListener("activate", function (event) {',
               '    event.waitUntil((async function () {',
@@ -98,6 +97,25 @@ export default defineConfig(() => {
               '      try { var list = await self.clients.matchAll({ type: "window" }); for (var i = 0; i < list.length; i++) { list[i].navigate(list[i].url); } } catch (e) {}',
               '    })());',
               '  });',
+            ].join('\n');
+
+            if (!fs.existsSync(swPath)) {
+              fs.writeFileSync(
+                swPath,
+                `// Native WebView self-destruct guard (PWA disabled)\n${selfDestructBody}\n`,
+                'utf8',
+              );
+              return;
+            }
+
+            const originalSw = fs.readFileSync(swPath, 'utf8');
+            if (originalSw.includes('Native WebView self-destruct guard')) {
+              return;
+            }
+            const guard = [
+              '// Native WebView self-destruct guard: clear legacy SW caches in Tauri/Capacitor',
+              'if (self.location.hostname === "tauri.localhost" || self.location.hostname.endsWith(".localhost") || (self.location.hostname === "localhost" && !self.location.port) || self.location.protocol === "capacitor:" || self.location.protocol === "tauri:") {',
+              selfDestructBody,
               '} else {',
               '',
             ].join('\n');
@@ -105,7 +123,7 @@ export default defineConfig(() => {
           },
         },
       },
-    ],
+    ].filter(Boolean),
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {

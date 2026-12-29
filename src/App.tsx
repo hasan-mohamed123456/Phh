@@ -185,7 +185,7 @@ export default function App() {
             <img src="/icon-192.png" alt="PHYSICS LAB" className="h-8 w-8 rounded-lg shadow-sm" />
             <div>
               <p className="font-mono-num text-sm font-extrabold tracking-wide text-white leading-none">
-                PHYSICS LAB
+                PHYSICS LAB <span className="text-[10px] font-bold text-sky-400">v1.2</span>
               </p>
               <p className={`text-[10px] font-semibold ${grade === 'grade6' ? 'text-amber-400' : 'text-sky-400'}`}>
                 {grade === 'grade6' ? 'فيزياء السادس العلمي' : 'فيزياء الثالث المتوسط'}

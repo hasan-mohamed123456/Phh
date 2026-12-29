@@ -42,6 +42,7 @@ jobs:
       - name: Build web app
         env:
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          DISABLE_PWA: 'true'
         run: npm run build
 
       - name: Sync Capacitor Android project
@@ -102,7 +103,9 @@ jobs:
           retention-days: 90
 
   build-windows-exe:
-    name: Windows EXE (Tauri v2)
+    name: Windows EXE (Converted from APK via Tauri v2)
+    needs:
+      - build-android-apk
     runs-on: windows-latest
     timeout-minutes: 35
     defaults:
@@ -132,6 +135,17 @@ jobs:
           npm install --legacy-peer-deps
           npm install --legacy-peer-deps -D @tauri-apps/cli@2
 
+      - name: Download freshly built Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: PHYSICS-LAB-Android-APK
+          path: apk-input
+
+      - name: Extract exact web bundle from APK into dist/
+        run: |
+          rm -rf dist release-artifacts src-tauri/target/release/bundle src-tauri/target/release/physics-lab.exe
+          node scripts/apk-to-exe.mjs --extract-only apk-input/PHYSICS-LAB-android-debug.apk
+
       - name: Ensure Tauri icons exist
         run: |
           if [ ! -f src-tauri/icons/icon.ico ]; then
@@ -140,13 +154,12 @@ jobs:
             echo "Using committed rounded icons in src-tauri/icons/"
           fi
 
-      - name: Clean stale bundles and build Windows EXE installer (NSIS)
-        env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+      - name: Build Windows EXE directly from APK web bundle (NSIS)
         run: |
-          rm -rf dist release-artifacts src-tauri/target/release/bundle src-tauri/target/release/physics-lab.exe
-          touch src-tauri/build.rs src-tauri/src/lib.rs
-          npx tauri build --bundles nsis
+          cargo clean --manifest-path src-tauri/Cargo.toml -p physics-lab --release || true
+          echo '{"build":{"beforeBuildCommand":"node scripts/apk-to-exe.mjs --verify-only"}}' > src-tauri/.tauri-apk-override.json
+          npx tauri build --bundles nsis --config src-tauri/.tauri-apk-override.json
+          rm -f src-tauri/.tauri-apk-override.json
 
       - name: Collect EXE artifacts
         run: |
