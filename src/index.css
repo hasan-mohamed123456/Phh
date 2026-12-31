@@ -42,6 +42,27 @@
     direction: ltr;
     unicode-bidi: isolate;
   }
+
+  html.dark {
+    --lab-bg: #061020;
+    --lab-surface: #0b1830;
+    --lab-surface-elevated: #102344;
+    --lab-border: rgba(56, 189, 248, 0.22);
+    --lab-primary: #38bdf8;
+    --lab-accent: #fbbf24;
+    --lab-ink: #e2e8f0;
+    --lab-muted: #94a3b8;
+    color-scheme: dark;
+  }
+
+  html.dark body {
+    background-color: var(--lab-bg);
+    background-image:
+      radial-gradient(ellipse 85% 42% at 50% -12%, rgba(37, 99, 235, 0.22), transparent 68%),
+      radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.12), transparent 42%),
+      radial-gradient(circle, rgba(56, 189, 248, 0.055) 1px, transparent 1px);
+    color: var(--lab-ink);
+  }
 }
 
 /* Crisp porcelain white scientific studio surfaces */
@@ -84,6 +105,82 @@
     0 10px 24px -10px rgba(37, 99, 235, 0.22);
 }
 
+/* Harmonized Dark Mode surfaces & typography */
+html.dark .lab-panel {
+  background: #0a162b;
+  border-color: rgba(56, 189, 248, 0.22);
+  box-shadow: 0 14px 36px -18px rgba(0, 0, 0, 0.55);
+}
+
+html.dark .lab-glass {
+  background: rgba(9, 22, 43, 0.94);
+  border-color: rgba(56, 189, 248, 0.24);
+  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.5);
+}
+
+html.dark .lab-card {
+  background: #0d1d38;
+  border-color: rgba(56, 189, 248, 0.2);
+}
+
+html.dark .lab-card:hover {
+  background: #12284c;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+html.dark header,
+html.dark nav[aria-label='التنقل السفلي'],
+html.dark footer {
+  background-color: rgba(9, 22, 43, 0.94) !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  color: #cbd5e1 !important;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/94,
+html.dark .bg-white\/92,
+html.dark .bg-white\/88,
+html.dark .bg-white\/70 {
+  background-color: #0b1930 !important;
+}
+
+html.dark .bg-\[\#eff4fb\],
+html.dark .bg-\[\#f4f7fb\],
+html.dark .bg-\[\#e8f0fe\] {
+  background-color: #10254a !important;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-300\/80,
+html.dark .border-slate-900\/8,
+html.dark .border-slate-900\/6,
+html.dark .border-slate-900\/10 {
+  border-color: rgba(56, 189, 248, 0.24) !important;
+}
+
+html.dark .text-\[\#0f172a\],
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+html.dark .text-amber-900,
+html.dark .text-amber-800,
+html.dark .text-amber-700 {
+  color: #fde68a !important;
+}
+
 /* Clean minimal scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
@@ -98,6 +195,9 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(37, 99, 235, 0.6);
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.28);
 }
 
 /* Precision royal-blue & gold range sliders */

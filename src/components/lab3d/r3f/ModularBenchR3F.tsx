@@ -35,12 +35,14 @@ import {
   Cable,
   CheckCircle2,
   Copy,
+  Eye,
+  EyeOff,
   Grid3X3,
   Move,
   Pause,
   Play,
   Plus,
-  Power,
+  RotateCcw,
   RotateCw,
   Search,
   Sparkles,
@@ -139,6 +141,7 @@ const TerminalWireMesh: React.FC<TerminalWireMeshProps> = ({
   const particle2Ref = useRef<THREE.Mesh>(null);
   const progressRef = useRef(Math.random());
   const tmpPt = useMemo(() => new THREE.Vector3(), []);
+  const [hovered, setHovered] = useState(false);
 
   const { geometry, curve } = useMemo(() => {
     const p1 = new THREE.Vector3(start[0], start[1], start[2]);
@@ -198,6 +201,17 @@ const TerminalWireMesh: React.FC<TerminalWireMeshProps> = ({
       <mesh
         geometry={geometry}
         castShadow
+        onPointerOver={(e) => {
+          if (!onRemove) return;
+          e.stopPropagation();
+          setHovered(true);
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          if (!onRemove) return;
+          setHovered(false);
+          document.body.style.cursor = 'auto';
+        }}
         onClick={(e) => {
           if (!onRemove) return;
           e.stopPropagation();
@@ -205,11 +219,11 @@ const TerminalWireMesh: React.FC<TerminalWireMeshProps> = ({
         }}
       >
         <meshStandardMaterial
-          color={color}
-          emissive={color}
-          emissiveIntensity={activeFlow ? 0.3 : 0.08}
-          roughness={0.36}
-          metalness={0.08}
+          color={hovered ? '#fca5a5' : color}
+          emissive={hovered ? '#ef4444' : color}
+          emissiveIntensity={hovered ? 0.72 : activeFlow ? 0.3 : 0.08}
+          roughness={0.34}
+          metalness={0.1}
         />
       </mesh>
       {activeFlow && (
@@ -304,6 +318,97 @@ const MissingWireGuideMesh: React.FC<MissingWireGuideProps> = ({
   );
 };
 
+// Pre-allocated scratch math helpers for zero-GC live wire preview & camera zoom
+const _wireRaycaster = new THREE.Raycaster();
+const _wirePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.35);
+const _wireHit = new THREE.Vector3();
+const _wirePointer = new THREE.Vector2();
+const _wireP1 = new THREE.Vector3();
+const _wireP2 = new THREE.Vector3();
+const _wireP3 = new THREE.Vector3();
+const _wireP4 = new THREE.Vector3();
+const _wireCurve = new THREE.CatmullRomCurve3([_wireP1, _wireP2, _wireP3, _wireP4]);
+const _camDirTmp = new THREE.Vector3();
+
+/** Live 3D rubber-band arc trailing from the selected terminal while connecting wires */
+const LiveWirePreview: React.FC<{
+  start: [number, number, number];
+  color: string;
+}> = ({ start, color }) => {
+  const { camera, gl } = useThree();
+  const tipRef = useRef<THREE.Mesh>(null);
+
+  const lineObject = useMemo(() => {
+    const positions = new Float32Array(25 * 3);
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.92 });
+    const line = new THREE.Line(geom, mat);
+    line.visible = false;
+    return line;
+  }, [color]);
+
+  useEffect(() => {
+    return () => {
+      lineObject.geometry.dispose();
+      (lineObject.material as THREE.Material).dispose();
+    };
+  }, [lineObject]);
+
+  useEffect(() => {
+    const dom = gl.domElement;
+    const handleMove = (ev: PointerEvent) => {
+      const rect = dom.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      _wirePointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      _wirePointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      _wireRaycaster.setFromCamera(_wirePointer, camera);
+      if (!_wireRaycaster.ray.intersectPlane(_wirePlane, _wireHit)) return;
+
+      const tx = THREE.MathUtils.clamp(_wireHit.x, -5.6, 5.6);
+      const tz = THREE.MathUtils.clamp(_wireHit.z, -3.4, 3.4);
+      const midY = Math.max(start[1], 0.35) + 0.85;
+
+      _wireP1.set(start[0], start[1], start[2]);
+      _wireP4.set(tx, 0.35, tz);
+      _wireP2.lerpVectors(_wireP1, _wireP4, 0.33);
+      _wireP2.y = midY;
+      _wireP3.lerpVectors(_wireP1, _wireP4, 0.67);
+      _wireP3.y = midY;
+
+      const posAttr = lineObject.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i <= 24; i++) {
+        _wireCurve.getPoint(i / 24, _wireHit);
+        posAttr.setXYZ(i, _wireHit.x, _wireHit.y, _wireHit.z);
+      }
+      posAttr.needsUpdate = true;
+      lineObject.geometry.computeBoundingSphere();
+
+      if (tipRef.current) {
+        tipRef.current.position.set(tx, 0.35, tz);
+        tipRef.current.visible = true;
+      }
+      lineObject.visible = true;
+    };
+    window.addEventListener('pointermove', handleMove);
+    return () => window.removeEventListener('pointermove', handleMove);
+  }, [camera, gl, lineObject, start]);
+
+  return (
+    <group>
+      <mesh position={start}>
+        <sphereGeometry args={[0.1, 14, 14]} />
+        <meshBasicMaterial color={color} transparent opacity={0.9} />
+      </mesh>
+      <primitive object={lineObject} />
+      <mesh ref={tipRef} visible={false}>
+        <sphereGeometry args={[0.075, 12, 12]} />
+        <meshBasicMaterial color={color} />
+      </mesh>
+    </group>
+  );
+};
+
 export type BenchCameraView = 'overhead' | 'top' | 'angle';
 
 const CAMERA_VIEW_PRESETS: Record<BenchCameraView, { pos: [number, number, number]; target: [number, number, number] }> = {
@@ -350,10 +455,10 @@ const CameraRig: React.FC<CameraRigProps> = ({
   useEffect(() => {
     if (!zoomSignal.seq || !controlsRef.current) return;
     const ctrl = controlsRef.current;
-    const dir = new THREE.Vector3().subVectors(camera.position, ctrl.target);
-    const nextLen = THREE.MathUtils.clamp(dir.length() + zoomSignal.delta, 3.8, 17.5);
-    dir.normalize().multiplyScalar(nextLen);
-    targetPosRef.current.copy(ctrl.target).add(dir);
+    _camDirTmp.subVectors(camera.position, ctrl.target);
+    const nextLen = THREE.MathUtils.clamp(_camDirTmp.length() + zoomSignal.delta, 3.8, 17.5);
+    _camDirTmp.normalize().multiplyScalar(nextLen);
+    targetPosRef.current.copy(ctrl.target).add(_camDirTmp);
     targetLookRef.current.copy(ctrl.target);
     transitionActiveRef.current = true;
   }, [zoomSignal, camera]);
@@ -514,6 +619,7 @@ interface ModularBenchR3FProps {
   zoomSignal: { delta: number; seq: number };
   isSmartBoard?: boolean;
   flowSpeedMult?: number;
+  theme?: 'light' | 'dark';
 }
 
 const CATEGORY_TABS: { id: 'all' | 'wires' | InstrumentCategory; label: string }[] = [
@@ -566,6 +672,7 @@ interface ComponentState {
   missingPolarity: 'pos' | 'neg' | null;
   dischargeMode: boolean;
   flowDirection: number;
+  topology: 'single' | 'series' | 'parallel' | 'mixed';
   memberIds: Set<string>;
   coreMemberIds: Set<string>;
 }
@@ -679,7 +786,9 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
   zoomSignal,
   isSmartBoard = false,
   flowSpeedMult = 1,
+  theme = 'dark',
 }) => {
+  const isLight = theme === 'light';
   const [armedKind, setArmedKind] = useState<InstrumentKind | null>(null);
   const [wireMode, setWireMode] = useState(false);
   const [selectedWireOptIdx, setSelectedWireOptIdx] = useState(0);
@@ -696,7 +805,11 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
   const [dropPreviewPoint, setDropPreviewPoint] = useState<[number, number] | null>(null);
   const orbitCtrlRef = useRef<OrbitControlsImpl | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [trayOpen, setTrayOpen] = useState(true);
+  const [trayOpen, setTrayOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+  const [hudHidden, setHudHidden] = useState(false);
+  const [companionsOpen, setCompanionsOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'wires' | InstrumentCategory>('all');
   const [gradeFilter, setGradeFilter] = useState<'all' | 'grade3' | 'grade6'>('all');
@@ -959,8 +1072,9 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             return nm && !VOLTAGE_METER_KINDS.has(nm.kind);
           })
           .sort();
-        if (nbrs.length === 2) {
-          const key = `${nbrs[0]}|${nbrs[1]}`;
+        // Group loads sharing the same pair of nodes OR the same single source node (direct parallel branches)
+        if (nbrs.length === 2 || (nbrs.length === 1 && POWER_SOURCE_KINDS.has(itemById.get(nbrs[0])?.kind as InstrumentKind))) {
+          const key = nbrs.join('|');
           const grp = parallelGroups.get(key) || [];
           grp.push(m);
           parallelGroups.set(key, grp);
@@ -970,14 +1084,27 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       });
 
       let loopR = seriesLoads.reduce((sum, m) => sum + getLoadResistance(m), 0);
+      let hasParallelBranch = false;
+      let hasSeriesElement = seriesLoads.length > 0;
       parallelGroups.forEach((grp) => {
         if (grp.length > 1) {
+          hasParallelBranch = true;
           const invSum = grp.reduce((s, m) => s + 1 / Math.max(0.5, getLoadResistance(m)), 0);
           loopR += invSum > 0 ? 1 / invSum : 0;
         } else {
+          hasSeriesElement = true;
           loopR += getLoadResistance(grp[0]);
         }
       });
+
+      const topology: ComponentState['topology'] =
+        loadMembers.length <= 1
+          ? 'single'
+          : hasParallelBranch && hasSeriesElement
+            ? 'mixed'
+            : hasParallelBranch
+              ? 'parallel'
+              : 'series';
 
       const effectiveR = loopR > 0 ? Math.max(0.5, loopR) : 10;
 
@@ -1095,6 +1222,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         missingPolarity,
         dischargeMode,
         flowDirection,
+        topology,
         memberIds,
         coreMemberIds: effectiveActiveNodes,
       };
@@ -2111,11 +2239,6 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
     setSelectedId(null);
   };
 
-  const handleValueChange = (val: number) => {
-    if (!selectedId) return;
-    onChangeItems(items.map((it) => (it.id === selectedId ? { ...it, value: val } : it)));
-  };
-
   const handleAddCompanion = (companionKind: InstrumentKind) => {
     if (!selectedItem) return;
     const spec = INSTRUMENT_MAP[companionKind];
@@ -2537,7 +2660,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
   };
 
   // Ready-wired Teacher Demo Presets — one click loads a live working showcase circuit!
-  const loadDemoPreset = (preset: 'ohm_live' | 'series_lamps' | 'capacitor_rc' | 'magnet_coil') => {
+  const loadDemoPreset = (preset: 'ohm_live' | 'series_lamps' | 'parallel_lamps' | 'capacitor_rc' | 'magnet_coil') => {
     const t = Date.now();
     setSelectedId(null);
     setArmedKind(null);
@@ -2575,6 +2698,21 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         { id: `pw-3-${t}`, fromId: amm.id, toId: b1.id, fromTerminal: 'pos', toTerminal: 'pos', color: '#ef4444', animated: true },
         { id: `pw-4-${t}`, fromId: b1.id, toId: b2.id, fromTerminal: 'pos', toTerminal: 'pos', color: '#ef4444', animated: true },
         { id: `pw-5-${t}`, fromId: b2.id, toId: bat.id, fromTerminal: 'neg', toTerminal: 'neg', color: '#2563eb', animated: true },
+      ]);
+      if (!running && onToggleRunning) onToggleRunning();
+    } else if (preset === 'parallel_lamps') {
+      const bat: PlacedInstrument = { id: `p-bat-${t}`, kind: 'car_battery', slotIndex: 5, rotationY: 0, value: 12, x: -3.0, z: 0.1 };
+      const b1: PlacedInstrument = { id: `p-b1-${t}`, kind: 'bulb', slotIndex: 6, rotationY: 0, value: 6, x: 0.55, z: -1.35 };
+      const b2: PlacedInstrument = { id: `p-b2-${t}`, kind: 'bulb', slotIndex: 7, rotationY: 0, value: 6, x: 0.55, z: 1.45 };
+      const volt: PlacedInstrument = { id: `p-volt-${t}`, kind: 'voltmeter', slotIndex: 8, rotationY: 0, value: 0, x: 3.1, z: 0.1 };
+      onChangeItems([bat, b1, b2, volt]);
+      setCustomWires([
+        { id: `pw-1-${t}`, fromId: bat.id, toId: b1.id, fromTerminal: 'pos', toTerminal: 'pos', color: '#ef4444', animated: true },
+        { id: `pw-2-${t}`, fromId: b1.id, toId: bat.id, fromTerminal: 'neg', toTerminal: 'neg', color: '#2563eb', animated: true },
+        { id: `pw-3-${t}`, fromId: bat.id, toId: b2.id, fromTerminal: 'pos', toTerminal: 'pos', color: '#ef4444', animated: true },
+        { id: `pw-4-${t}`, fromId: b2.id, toId: bat.id, fromTerminal: 'neg', toTerminal: 'neg', color: '#2563eb', animated: true },
+        { id: `pw-5-${t}`, fromId: b1.id, toId: volt.id, fromTerminal: 'pos', toTerminal: 'pos', color: '#ef4444', animated: true },
+        { id: `pw-6-${t}`, fromId: volt.id, toId: b1.id, fromTerminal: 'neg', toTerminal: 'neg', color: '#2563eb', animated: true },
       ]);
       if (!running && onToggleRunning) onToggleRunning();
     } else if (preset === 'capacitor_rc') {
@@ -2674,7 +2812,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
     const comp = circuitAnalysis.primaryComp;
     if (comp) {
       const voltageV = comp.closed ? comp.effectiveV : comp.sourceV;
-      const reqOhm = comp.totalR > 0 ? comp.totalR : 0;
+      const reqOhm = comp.isAc ? comp.impedanceZ : comp.totalR;
       const closed = Boolean(comp.closed && running && !comp.blownFuse && !comp.transformerBlocked);
       const result = simulateOhmsLawCircuit(
         'single',
@@ -2685,11 +2823,12 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       );
       return {
         voltageV,
-        resistanceOhm: reqOhm,
+        resistanceOhm: reqOhm > 0 ? reqOhm : 0,
         currentA: closed ? comp.currentA : 0,
-        powerW: closed ? comp.effectiveV * comp.currentA : result.totalPowerW,
+        powerW: closed ? comp.powerW : result.totalPowerW,
         closed,
         isAc: comp.isAc,
+        topology: comp.topology,
       };
     }
     const sources = items.filter((it) => POWER_SOURCE_KINDS.has(it.kind));
@@ -2708,6 +2847,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       powerW: result.totalPowerW,
       closed: false,
       isAc: false,
+      topology: 'single' as const,
     };
   }, [circuitAnalysis.primaryComp, items, running]);
 
@@ -2722,10 +2862,28 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
     );
   }
 
+  const surfacePanel = isLight
+    ? 'border-slate-300/85 bg-white/95 text-slate-900'
+    : 'border-sky-500/45 bg-[#09162b]/95 text-sky-50';
+  const surfaceBtn = isLight
+    ? 'border-slate-300/80 bg-[#eff4fb] text-slate-800 hover:border-blue-400 hover:bg-blue-50'
+    : 'border-sky-500/30 bg-[#0e203d] text-sky-100 hover:border-sky-400 hover:bg-[#142d54]';
+  const subtleBtn = isLight
+    ? 'bg-[#eff4fb] text-slate-700 hover:bg-blue-100 hover:text-slate-900'
+    : 'bg-[#0e203d] text-sky-200 hover:bg-[#163461] hover:text-white';
+
   return (
-    <div className="relative flex min-h-0 w-full max-w-full min-w-0 flex-1 flex-col overflow-hidden bg-[#061020]">
-      {/* Dark Navy & Electric Blue Top Toolbar */}
-      <div className="relative z-20 flex shrink-0 items-center justify-between gap-1 border-b border-sky-500/25 bg-[#09162b] px-2 py-1.5 sm:gap-2 sm:px-3 sm:py-2">
+    <div
+      className={`relative flex min-h-0 w-full max-w-full min-w-0 flex-1 flex-col overflow-hidden ${
+        isLight ? 'bg-[#edf3fb]' : 'bg-[#061020]'
+      }`}
+    >
+      {/* Top Toolbar */}
+      <div
+        className={`relative z-20 flex shrink-0 items-center justify-between gap-1 border-b px-2 py-1.5 sm:gap-2 sm:px-3 sm:py-2 ${
+          isLight ? 'border-slate-200 bg-white/95' : 'border-sky-500/25 bg-[#09162b]'
+        }`}
+      >
         <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
           <button
             type="button"
@@ -2737,9 +2895,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
               setPresetsOpen(false);
             }}
             className={`flex shrink-0 items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition sm:px-2.5 sm:text-xs whitespace-nowrap ${
-              wireMode
-                ? 'border-sky-400 bg-sky-500 text-[#061020] shadow-sm'
-                : 'border-sky-500/30 bg-[#0e203d] text-sky-100 hover:border-sky-400 hover:bg-[#142d54]'
+              wireMode ? 'border-blue-500 bg-[#2563eb] text-white shadow-sm' : surfaceBtn
             }`}
           >
             <Cable className="h-3.5 w-3.5" />
@@ -2755,9 +2911,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
               setMoreMenuOpen(false);
             }}
             className={`flex shrink-0 items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition sm:px-2.5 sm:text-xs whitespace-nowrap ${
-              presetsOpen
-                ? 'border-sky-300 bg-[#2563eb] text-white shadow-sm'
-                : 'border-blue-500/40 bg-[#0e203d] text-sky-200 hover:border-sky-400 hover:bg-[#142d54]'
+              presetsOpen ? 'border-blue-500 bg-[#2563eb] text-white shadow-sm' : surfaceBtn
             }`}
             title="دوائر جاهزة لعرضها فوراً أمام الأستاذ"
           >
@@ -2772,6 +2926,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
               setRepairOpen((v) => !v);
               setPresetsOpen(false);
               setMoreMenuOpen(false);
+              setHudHidden(false);
             }}
             className={`flex shrink-0 items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition sm:px-2.5 sm:text-xs whitespace-nowrap ${
               repairOpen
@@ -2794,13 +2949,20 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           </button>
 
           {presetsOpen && (
-            <div className="animate-hud-drop absolute right-2 top-full z-40 mt-1.5 flex w-64 flex-col gap-1 rounded-2xl border border-sky-500/40 bg-[#09162b] p-2 text-xs shadow-2xl">
-              <div className="px-2 py-1 text-[10px] font-bold text-sky-300/80">
+            <div
+              className={`animate-hud-drop absolute right-2 top-full z-40 mt-1.5 flex w-64 flex-col gap-1 rounded-2xl border p-2 text-xs shadow-2xl ${surfacePanel}`}
+            >
+              <div
+                className={`px-2 py-1 text-[10px] font-bold ${
+                  isLight ? 'text-slate-500' : 'text-sky-300/80'
+                }`}
+              >
                 اختر تجربة جاهزة وموصولة للعرض المباشر:
               </div>
               {[
                 { id: 'ohm_live' as const, title: 'دارة قانون أوم (12V)', desc: 'بطارية · أميتر · مقاومة · فولتميتر' },
-                { id: 'series_lamps' as const, title: 'مصباحان على التوالي', desc: 'توزيع الجهد وتوهج متماثل' },
+                { id: 'series_lamps' as const, title: 'مصباحان على التوالي', desc: 'توزيع الجهد وتوهج متماثل (R₁+R₂)' },
+                { id: 'parallel_lamps' as const, title: 'مصباحان على التوازي', desc: 'نفس الجهد وتيار مضاعف (1/Req)' },
                 { id: 'capacitor_rc' as const, title: 'شحن وتفريغ متسعة (RC)', desc: 'مفتاح ثلاثي · متسعة · مقاومة' },
                 { id: 'magnet_coil' as const, title: 'الحث الكهرومغناطيسي (فاراداي)', desc: 'مغناطيس · ملف حلزوني · كلفانومتر' },
               ].map((p) => (
@@ -2808,10 +2970,16 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                   key={p.id}
                   type="button"
                   onClick={() => loadDemoPreset(p.id)}
-                  className="flex flex-col items-start rounded-xl px-2.5 py-2 text-right transition hover:bg-[#142d54]"
+                  className={`flex flex-col items-start rounded-xl px-2.5 py-2 text-right transition ${
+                    isLight ? 'hover:bg-blue-50' : 'hover:bg-[#142d54]'
+                  }`}
                 >
-                  <span className="font-extrabold text-sky-50">{p.title}</span>
-                  <span className="text-[10px] text-sky-300/75">{p.desc}</span>
+                  <span className={`font-extrabold ${isLight ? 'text-slate-900' : 'text-sky-50'}`}>
+                    {p.title}
+                  </span>
+                  <span className={`text-[10px] ${isLight ? 'text-slate-500' : 'text-sky-300/75'}`}>
+                    {p.desc}
+                  </span>
                 </button>
               ))}
             </div>
@@ -2831,7 +2999,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           <button
             type="button"
             onClick={cycleCameraView}
-            className="flex items-center gap-1 rounded-lg border border-sky-400/45 bg-[#10254a] px-2 py-1.5 text-[11px] font-extrabold text-sky-200 hover:bg-[#1a3970] sm:px-2.5 whitespace-nowrap"
+            className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-extrabold sm:px-2.5 whitespace-nowrap ${surfaceBtn}`}
             title="تبديل زاوية رؤية الطاولة"
           >
             <span className="sm:hidden">
@@ -2842,15 +3010,31 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             </span>
           </button>
 
-          {onResetCamera && (
-            <button
-              type="button"
-              onClick={onResetCamera}
-              className="hidden sm:inline-flex rounded-lg px-2 py-1.5 text-[11px] font-bold text-sky-200 hover:bg-[#142d54] whitespace-nowrap"
-            >
-              توسيط
-            </button>
-          )}
+          {/* One-tap Hide / Show All Menus & Overlays */}
+          <button
+            type="button"
+            onClick={() => {
+              setHudHidden((v) => {
+                const next = !v;
+                if (next) {
+                  setTrayOpen(false);
+                  setMoreMenuOpen(false);
+                  setPresetsOpen(false);
+                  setRepairOpen(false);
+                }
+                return next;
+              });
+            }}
+            className={`flex items-center justify-center rounded-lg border p-1.5 transition ${
+              hudHidden
+                ? 'border-blue-500 bg-[#2563eb] text-white'
+                : surfaceBtn
+            }`}
+            title={hudHidden ? 'إظهار القوائم والأدوات' : 'إخفاء القوائم للتركيز على الطاولة'}
+            aria-label={hudHidden ? 'إظهار القوائم' : 'إخفاء القوائم'}
+          >
+            {hudHidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+          </button>
 
           {/* Desktop Quick Controls */}
           <div className="hidden md:flex items-center gap-1">
@@ -2899,26 +3083,6 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             >
               <Grid3X3 className="h-4 w-4" />
             </button>
-            {onZoomIn && (
-              <button
-                type="button"
-                onClick={onZoomIn}
-                className="rounded-lg p-1.5 text-sky-200 hover:bg-[#142d54]"
-                title="تقريب"
-              >
-                <ZoomIn className="h-4 w-4" />
-              </button>
-            )}
-            {onZoomOut && (
-              <button
-                type="button"
-                onClick={onZoomOut}
-                className="rounded-lg p-1.5 text-sky-200 hover:bg-[#142d54]"
-                title="إبعاد"
-              >
-                <ZoomOut className="h-4 w-4" />
-              </button>
-            )}
             <button
               type="button"
               onClick={handleClearTable}
@@ -2936,8 +3100,8 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             onClick={() => setMoreMenuOpen((v) => !v)}
             className={`md:hidden rounded-lg border px-2 py-1.5 text-[11px] font-bold whitespace-nowrap ${
               moreMenuOpen
-                ? 'border-sky-300 bg-[#38bdf8] text-[#061020]'
-                : 'border-sky-500/35 bg-[#0e203d] text-sky-100'
+                ? 'border-blue-500 bg-[#2563eb] text-white'
+                : surfaceBtn
             }`}
           >
             المزيد ▾
@@ -2946,7 +3110,9 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
 
         {/* Clean Dropdown Menu for Secondary Mobile Controls */}
         {moreMenuOpen && (
-          <div className="animate-hud-drop absolute left-2 top-full z-40 mt-1 grid w-52 grid-cols-2 gap-1.5 rounded-xl border border-sky-500/40 bg-[#09162b] p-2 text-[11px] font-bold shadow-2xl md:hidden">
+          <div
+            className={`animate-hud-drop absolute left-2 top-full z-40 mt-1 grid w-52 grid-cols-2 gap-1.5 rounded-xl border p-2 text-[11px] font-bold shadow-2xl md:hidden ${surfacePanel}`}
+          >
             {onToggleRunning && (
               <button
                 type="button"
@@ -2960,18 +3126,6 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
               >
                 {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                 {running ? 'إيقاف' : 'تشغيل'}
-              </button>
-            )}
-            {onResetCamera && (
-              <button
-                type="button"
-                onClick={() => {
-                  onResetCamera();
-                  setMoreMenuOpen(false);
-                }}
-                className="rounded-lg bg-[#10254a] py-1.5 text-sky-100"
-              >
-                توسيط الكاميرا
               </button>
             )}
             <button
@@ -3039,7 +3193,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
 
       {/* Main R3F 3D Canvas — supports HTML5 drag-and-drop directly from the bottom tray */}
       <div
-        className="relative min-h-[175px] w-full flex-1 sm:min-h-[340px] md:min-h-[420px]"
+        className="relative min-h-[175px] w-full flex-1 sm:min-h-[260px] md:min-h-[280px]"
         onDragOver={(e) => {
           const kind = externalDragKindRef.current;
           if (!kind) return;
@@ -3067,152 +3221,99 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           }
         }}
       >
-        {/* Floating Inspector + Contextual Additions Stack inside the 3D Canvas (solid dark navy, zero backdrop-blur over WebGL) */}
-        {selectedItem && selectedSpec && (
-          <div className="animate-hud-drop pointer-events-none absolute inset-x-2 top-2 z-20 flex flex-col gap-1.5">
-            <div className="pointer-events-auto flex flex-col gap-1.5 rounded-xl border border-sky-500/45 bg-[#09162b]/95 px-2.5 py-2 text-xs shadow-xl sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:py-1.5">
-              {/* Line 1: Title, coordinates & mobile close button */}
-              <div className="flex min-w-0 items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    className="h-4 w-1 shrink-0 rounded-full"
-                    style={{ backgroundColor: selectedSpec.accent }}
-                  />
-                  <span className="truncate font-extrabold text-sky-50">{selectedSpec.shortLabel}</span>
-                  <span className="shrink-0 font-mono-num text-[10px] font-semibold text-sky-300">
-                    {typeof selectedItem.x === 'number' && typeof selectedItem.z === 'number'
-                      ? `(${selectedItem.x.toFixed(1)}, ${selectedItem.z.toFixed(1)})`
-                      : BENCH_SLOTS[selectedItem.slotIndex]?.label}
-                  </span>
-                </div>
+        {/* Compact Single-Row Floating Inspector (no overlap with zoom dock or center canvas!) */}
+        {!hudHidden && selectedItem && selectedSpec && (
+          <div className="animate-hud-drop pointer-events-none absolute right-2 top-11 z-20 flex max-w-[calc(100%-16px)] flex-col items-end gap-1 sm:top-2">
+            <div
+              className={`pointer-events-auto flex items-center gap-1.5 rounded-xl border px-2 py-1 text-xs shadow-lg ${surfacePanel}`}
+            >
+              <span
+                className="h-3.5 w-1 shrink-0 rounded-full"
+                style={{ backgroundColor: selectedSpec.accent }}
+              />
+              <span className="max-w-[110px] truncate text-[11px] font-extrabold sm:max-w-[180px] sm:text-xs">
+                {selectedSpec.shortLabel}
+              </span>
+              <span
+                className={`hidden shrink-0 font-mono-num text-[10px] font-semibold sm:inline ${
+                  isLight ? 'text-blue-700' : 'text-sky-300'
+                }`}
+              >
+                {typeof selectedItem.x === 'number' && typeof selectedItem.z === 'number'
+                  ? `(${selectedItem.x.toFixed(1)}, ${selectedItem.z.toFixed(1)})`
+                  : BENCH_SLOTS[selectedItem.slotIndex]?.label}
+              </span>
+
+              <span className={`mx-0.5 h-4 w-px ${isLight ? 'bg-slate-200' : 'bg-sky-500/25'}`} />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setWireMode(true);
+                  setWireStartId(selectedItem.id);
+                  setArmedKind(null);
+                }}
+                className="flex items-center gap-1 rounded-md bg-[#2563eb] px-2 py-1 text-[10px] font-bold text-white hover:bg-[#1d4ed8] whitespace-nowrap"
+                title="ربط سلك من هذه الأداة"
+              >
+                <Cable className="h-3 w-3" />
+                <span>سلك</span>
+              </button>
+              {!wireMode && !repairOpen && getCompatibleAdditions(selectedItem.kind).length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setSelectedId(null)}
-                  className="rounded-md p-1 text-slate-400 hover:bg-[#142d54] hover:text-white sm:hidden"
-                  title="إغلاق"
+                  onClick={() => setCompanionsOpen((v) => !v)}
+                  className={`flex items-center gap-0.5 rounded-md px-1.5 py-1 text-[10px] font-bold transition whitespace-nowrap ${
+                    companionsOpen ? 'bg-emerald-500 text-white' : subtleBtn
+                  }`}
+                  title="إظهار أو إخفاء الأدوات المتوافقة للإضافة"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <Plus className="h-3 w-3" />
+                  <span className="hidden sm:inline">إضافة</span>
                 </button>
-              </div>
-
-              {/* Line 2: Control + quick actions (wraps cleanly, zero text overlap!) */}
-              <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
-                {selectedItem.kind === 'switch_3way' ? (
-                  <div className="flex items-center gap-1">
-                    {(
-                      [
-                        [1, 'شحن'],
-                        [0, 'فصل (0A)'],
-                        [-1, 'تفريغ'],
-                      ] as const
-                    ).map(([val, lbl]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => handleValueChange(val)}
-                        className={`rounded-md px-2 py-1 text-[11px] font-bold transition ${
-                          selectedItem.value === val
-                            ? val === 0
-                              ? 'bg-red-500 text-white'
-                              : val < 0
-                                ? 'bg-amber-500 text-white'
-                                : 'bg-emerald-500 text-white'
-                            : 'bg-[#0e203d] text-sky-100'
-                        }`}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-                ) : TOGGLE_KINDS.has(selectedItem.kind) ? (
-                  <button
-                    type="button"
-                    onClick={() => toggleItemState(selectedItem)}
-                    className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-extrabold transition whitespace-nowrap ${
-                      selectedItem.value > 0
-                        ? 'bg-emerald-500 text-[#061020] shadow-sm'
-                        : 'border border-red-400/50 bg-red-500/20 text-red-200'
-                    }`}
-                  >
-                    <Power className="h-3.5 w-3.5 shrink-0" />
-                    <span className="sm:hidden">{selectedItem.value > 0 ? 'إطفاء' : 'تشغيل'}</span>
-                    <span className="hidden sm:inline">
-                      {selectedItem.value > 0 ? 'شغّال — انقر للإطفاء' : 'مطفأ — انقر للتشغيل'}
-                    </span>
-                  </button>
-                ) : selectedSpec.maxValue > selectedSpec.minValue ? (
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono-num text-[11px] font-bold text-sky-300 whitespace-nowrap">
-                      {selectedItem.value} {selectedSpec.unitLabel}
-                    </span>
-                    <input
-                      type="range"
-                      min={selectedSpec.minValue}
-                      max={selectedSpec.maxValue}
-                      step={selectedSpec.stepValue}
-                      value={selectedItem.value}
-                      onChange={(e) => handleValueChange(Number(e.target.value))}
-                      className="lab-slider w-24 sm:w-32"
-                    />
-                  </div>
-                ) : null}
-
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWireMode(true);
-                      setWireStartId(selectedItem.id);
-                      setArmedKind(null);
-                    }}
-                    className="flex items-center gap-1 rounded-md bg-blue-600/35 px-2 py-1 text-[11px] font-bold text-sky-100 hover:bg-blue-600/55 whitespace-nowrap"
-                    title="ربط سلك من هذه الأداة"
-                  >
-                    <Cable className="h-3 w-3" />
-                    <span>سلك</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRotateSelected}
-                    className="rounded-md bg-[#0e203d] p-1.5 text-sky-200 hover:bg-[#163461] hover:text-white"
-                    title="تدوير 45°"
-                  >
-                    <RotateCw className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDuplicateSelected}
-                    className="rounded-md bg-[#0e203d] p-1.5 text-sky-200 hover:bg-[#163461] hover:text-white"
-                    title="نسخ الأداة"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleDeleteSelected}
-                    className="rounded-md bg-red-500/20 p-1.5 text-red-300 hover:bg-red-500/35"
-                    title="حذف الأداة"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(null)}
-                    className="hidden rounded-md p-1 text-slate-400 hover:bg-[#142d54] hover:text-white sm:inline-flex"
-                    title="إغلاق"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
+              )}
+              <button
+                type="button"
+                onClick={handleRotateSelected}
+                className={`rounded-md p-1 transition ${subtleBtn}`}
+                title="تدوير 45°"
+              >
+                <RotateCw className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleDuplicateSelected}
+                className={`rounded-md p-1 transition ${subtleBtn}`}
+                title="نسخ الأداة"
+              >
+                <Copy className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteSelected}
+                className="rounded-md bg-red-500/15 p-1 text-red-500 hover:bg-red-500/25"
+                title="حذف الأداة"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedId(null);
+                  setCompanionsOpen(false);
+                }}
+                className={`rounded-md p-1 transition ${subtleBtn}`}
+                title="إخفاء التعديل"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
 
-            {/* Compatible Additions Strip when clicking an object */}
-            {!wireMode && !repairOpen && (
-              <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto rounded-xl border border-sky-500/35 bg-[#09162b]/95 px-2.5 py-1.5 text-[11px] touch-pan-x">
-                <span className="shrink-0 font-bold text-sky-300 whitespace-nowrap">
-                  أضف لـ «{selectedSpec.shortLabel}»:
-                </span>
+            {/* Expandable Compatible Additions Strip (hidden by default to keep the canvas clean) */}
+            {companionsOpen && !wireMode && !repairOpen && (
+              <div
+                className={`pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border px-2 py-1 text-[10px] shadow-md touch-pan-x ${surfacePanel}`}
+              >
                 {getCompatibleAdditions(selectedItem.kind).map((compKind) => {
                   const compSpec = INSTRUMENT_MAP[compKind];
                   if (!compSpec) return null;
@@ -3221,9 +3322,9 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                       key={compKind}
                       type="button"
                       onClick={() => handleAddCompanion(compKind)}
-                      className="flex shrink-0 items-center gap-1.5 rounded-lg border border-sky-500/30 bg-[#0e203d] px-2.5 py-1 font-bold text-sky-50 transition hover:border-sky-400 hover:bg-[#163461] whitespace-nowrap"
+                      className={`flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 font-bold transition whitespace-nowrap ${surfaceBtn}`}
                     >
-                      <Plus className="h-3 w-3 text-sky-300" />
+                      <Plus className="h-2.5 w-2.5 text-[#2563eb]" />
                       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: compSpec.accent }} />
                       {compSpec.shortLabel}
                     </button>
@@ -3258,16 +3359,18 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             if (wireMode) setWireStartId(null);
           }}
         >
-          <LabLightingR3F isSoftwareGl={isSoftwareGl} />
+          <LabLightingR3F isSoftwareGl={isSoftwareGl} theme={theme} />
           <LabWorkbenchMeshR3F
             showDropSlots={showGrid || Boolean(armedKind) || Boolean(dropPreviewPoint)}
             armedToPlace={Boolean(armedKind)}
             occupiedSlots={occupiedSlots}
             dropPreviewPoint={dropPreviewPoint}
+            theme={theme}
             onSelectSlot={handleDropIntoSlot}
             onClickMatPoint={handlePlaceAtPoint}
             onClearSelection={() => {
               setSelectedId(null);
+              setCompanionsOpen(false);
               if (wireMode) setWireStartId(null);
             }}
           />
@@ -3301,6 +3404,18 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             );
           })}
 
+          {/* Live rubber-band wire arc preview while wiring from a selected terminal */}
+          {wireMode && wireStartId && (() => {
+            const startInst = itemById.get(wireStartId);
+            if (!startInst) return null;
+            return (
+              <LiveWirePreview
+                start={getTerminalWorldPos(startInst, activeWireOpt.terminal)}
+                color={activeWireOpt.hex}
+              />
+            );
+          })()}
+
           {/* Interactive dashed pulsing guide showing the EXACT single missing wire to repair */}
           {repairOpen && missingWireHint && (() => {
             const a = itemById.get(missingWireHint.fromId);
@@ -3333,6 +3448,11 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                   running={running}
                   liveState={liveStateById[item.id]}
                   onClick={() => handleInstrumentClick(item)}
+                  onAdjustValue={(nextVal) =>
+                    onChangeItems(
+                      items.map((it) => (it.id === item.id ? { ...it, value: nextVal } : it))
+                    )
+                  }
                   onStartDrag={(point, _pointerId, clientX, clientY) =>
                     handleStartDragItem(item, point, clientX, clientY)
                   }
@@ -3365,6 +3485,56 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             orbitCtrlRef={orbitCtrlRef}
           />
         </Canvas>
+
+        {/* Compact Horizontal 3D Camera Controls Dock at Top-Left (never blocks the bench or inspector!) */}
+        {(onZoomIn || onZoomOut || onResetCamera) && (
+          <div
+            className={`pointer-events-auto absolute left-2 top-2 z-20 flex flex-row items-center gap-0.5 rounded-xl border p-0.5 shadow-lg ${surfacePanel}`}
+          >
+            {onZoomIn && (
+              <button
+                type="button"
+                onClick={onZoomIn}
+                className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 sm:h-8 sm:w-8 ${
+                  isLight ? 'text-slate-700 hover:bg-blue-50' : 'text-sky-200 hover:bg-[#142d54] hover:text-white'
+                }`}
+                title="تكبير (تقريب الكاميرا)"
+                aria-label="تكبير"
+              >
+                <ZoomIn className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              </button>
+            )}
+            {onZoomOut && (
+              <button
+                type="button"
+                onClick={onZoomOut}
+                className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 sm:h-8 sm:w-8 ${
+                  isLight ? 'text-slate-700 hover:bg-blue-50' : 'text-sky-200 hover:bg-[#142d54] hover:text-white'
+                }`}
+                title="تصغير (إبعاد الكاميرا)"
+                aria-label="تصغير"
+              >
+                <ZoomOut className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              </button>
+            )}
+            {onResetCamera && (
+              <>
+                <div className={`h-4 w-px ${isLight ? 'bg-slate-200' : 'bg-sky-500/25'}`} />
+                <button
+                  type="button"
+                  onClick={onResetCamera}
+                  className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 sm:h-8 sm:w-8 ${
+                    isLight ? 'text-slate-700 hover:bg-blue-50' : 'text-sky-200 hover:bg-[#142d54] hover:text-white'
+                  }`}
+                  title="إعادة توسيط الكاميرا"
+                  aria-label="توسيط الكاميرا"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Floating Circuit Repair & Diagnostics Overlay — solid dark navy, no backdrop-blur over WebGL */}
         {repairOpen && (
@@ -3467,95 +3637,177 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           </div>
         )}
 
-        {/* Real-time Ohm's Law Calculation HUD (V, R, I = V / R, P = V · I) */}
-        {liveOhmReadout && !repairOpen && (
-          <div className="pointer-events-none absolute bottom-2 right-2 z-10 flex items-center gap-2 rounded-xl border border-sky-400/45 bg-[#061020]/95 px-2.5 py-1.5 font-mono-num text-[11px] shadow-lg sm:gap-3 sm:px-3">
+        {/* Real-time Ohm's Law Calculation HUD (V, R, I = V / R, P = V · I, topology) */}
+        {!hudHidden && liveOhmReadout && !repairOpen && (
+          <div
+            className={`pointer-events-none absolute bottom-2 right-2 z-10 flex items-center gap-2 rounded-xl border px-2.5 py-1.5 font-mono-num text-[11px] shadow-lg sm:gap-3 sm:px-3 ${surfacePanel}`}
+          >
             <div className="flex flex-col leading-tight">
-              <span className="text-[9px] font-bold text-sky-400">V</span>
-              <span className="font-extrabold text-sky-50">{liveOhmReadout.voltageV.toFixed(1)}V</span>
+              <span className={`text-[9px] font-bold ${isLight ? 'text-blue-600' : 'text-sky-400'}`}>V</span>
+              <span className="font-extrabold">{liveOhmReadout.voltageV.toFixed(1)}V</span>
             </div>
-            <span className="h-5 w-px bg-sky-500/30" />
+            <span className={`h-5 w-px ${isLight ? 'bg-slate-200' : 'bg-sky-500/30'}`} />
             <div className="flex flex-col leading-tight">
-              <span className="text-[9px] font-bold text-sky-400">{liveOhmReadout.isAc ? 'Z' : 'R'}</span>
-              <span className="font-extrabold text-amber-300">
+              <span className={`text-[9px] font-bold ${isLight ? 'text-blue-600' : 'text-sky-400'}`}>
+                {liveOhmReadout.isAc ? 'Z' : 'R'}
+              </span>
+              <span className={`font-extrabold ${isLight ? 'text-amber-600' : 'text-amber-300'}`}>
                 {liveOhmReadout.resistanceOhm > 0 ? `${liveOhmReadout.resistanceOhm.toFixed(1)}Ω` : '—'}
               </span>
             </div>
-            <span className="h-5 w-px bg-sky-500/30" />
+            <span className={`h-5 w-px ${isLight ? 'bg-slate-200' : 'bg-sky-500/30'}`} />
             <div className="flex flex-col leading-tight">
-              <span className="text-[9px] font-bold text-sky-400">I = V/R</span>
-              <span className={`font-extrabold ${liveOhmReadout.closed ? 'text-emerald-300' : 'text-slate-400'}`}>
+              <span className={`text-[9px] font-bold ${isLight ? 'text-blue-600' : 'text-sky-400'}`}>
+                I = V/{liveOhmReadout.isAc ? 'Z' : 'R'}
+              </span>
+              <span
+                className={`font-extrabold ${
+                  liveOhmReadout.closed
+                    ? isLight
+                      ? 'text-emerald-600'
+                      : 'text-emerald-300'
+                    : 'text-slate-400'
+                }`}
+              >
                 {liveOhmReadout.currentA.toFixed(2)}A
               </span>
             </div>
-            <span className="hidden sm:inline-block h-5 w-px bg-sky-500/30" />
+            <span className={`hidden sm:inline-block h-5 w-px ${isLight ? 'bg-slate-200' : 'bg-sky-500/30'}`} />
             <div className="hidden sm:flex flex-col leading-tight">
-              <span className="text-[9px] font-bold text-sky-400">P = V·I</span>
-              <span className="font-extrabold text-sky-300">{liveOhmReadout.powerW.toFixed(1)}W</span>
+              <span className={`text-[9px] font-bold ${isLight ? 'text-blue-600' : 'text-sky-400'}`}>P = V·I</span>
+              <span className={`font-extrabold ${isLight ? 'text-blue-700' : 'text-sky-300'}`}>
+                {liveOhmReadout.powerW.toFixed(1)}W
+              </span>
             </div>
+            {liveOhmReadout.closed && (
+              <>
+                <span className={`hidden md:inline-block h-5 w-px ${isLight ? 'bg-slate-200' : 'bg-sky-500/30'}`} />
+                <div className="hidden md:flex flex-col leading-tight">
+                  <span className={`text-[9px] font-bold ${isLight ? 'text-blue-600' : 'text-sky-400'}`}>الربط</span>
+                  <span className="font-sans text-[11px] font-extrabold">
+                    {liveOhmReadout.topology === 'parallel'
+                      ? 'توازي'
+                      : liveOhmReadout.topology === 'series'
+                        ? 'توالي'
+                        : liveOhmReadout.topology === 'mixed'
+                          ? 'مركّب'
+                          : 'مفرد'}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         )}
 
+        {/* Quick Restore Chip when UI Overlays Are Hidden */}
+        {hudHidden && (
+          <button
+            type="button"
+            onClick={() => setHudHidden(false)}
+            className={`animate-hud-pop pointer-events-auto absolute bottom-2 right-2 z-20 flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold shadow-lg ${surfacePanel}`}
+          >
+            <Eye className="h-3.5 w-3.5 text-[#2563eb]" />
+            إظهار القوائم
+          </button>
+        )}
+
         {/* Contextual Hint Badges */}
-        {armedKind && !repairOpen && (
-          <div className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-xl border border-sky-400/60 bg-[#09162b]/95 px-3 py-1.5 text-xs font-bold text-sky-100 shadow-lg whitespace-nowrap">
+        {!hudHidden && armedKind && !repairOpen && (
+          <div
+            className={`pointer-events-none absolute top-11 left-1/2 z-10 -translate-x-1/2 rounded-xl border px-3 py-1.5 text-xs font-bold shadow-lg whitespace-nowrap sm:top-3 ${surfacePanel}`}
+          >
             انقر في أي مكان على الطاولة لوضع «{INSTRUMENT_MAP[armedKind].shortLabel}»
           </div>
         )}
-        {wireMode && !repairOpen && (
-          <div className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-xl border border-sky-400/60 bg-[#09162b]/95 px-3 py-1.5 text-xs font-bold text-sky-100 shadow-lg whitespace-nowrap">
+        {!hudHidden && wireMode && !repairOpen && (
+          <div
+            className={`pointer-events-none absolute top-11 left-1/2 z-10 -translate-x-1/2 rounded-xl border px-3 py-1.5 text-xs font-bold shadow-lg whitespace-nowrap sm:top-3 ${surfacePanel}`}
+          >
             {wireStartId
               ? 'الآن انقر على الجهاز الثاني لإتمام الربط'
               : `انقر على الجهاز الأول (${activeWireOpt.terminal === 'pos' ? 'موجب + أحمر' : activeWireOpt.terminal === 'neg' ? 'سالب − أزرق' : 'تأريض E'})`}
           </div>
         )}
-        {!armedKind && !wireMode && items.length === 0 && (
+        {!hudHidden && !armedKind && !wireMode && items.length === 0 && (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex flex-col items-center gap-2 px-3">
-            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-full border border-sky-400/45 bg-[#09162b]/95 px-3.5 py-1.5 text-center text-[11px] font-bold text-sky-100 shadow-lg">
-              <span>اسحب أداة من الأسفل وأفلتها على الطاولة أو انقر للوضع</span>
+            <div
+              className={`pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border px-3 py-2 text-center text-[11px] font-bold shadow-lg ${surfacePanel}`}
+            >
+              <span className="w-full sm:w-auto">اختر دائرة سريعة أو أضف أدوات من الأسفل:</span>
               <button
                 type="button"
                 onClick={() => loadDemoPreset('ohm_live')}
-                className="rounded-full bg-[#2563eb] px-2.5 py-0.5 text-[10px] font-extrabold text-white hover:bg-[#38bdf8] hover:text-[#061020] whitespace-nowrap"
+                className="rounded-full bg-[#2563eb] px-2.5 py-0.5 text-[10px] font-extrabold text-white hover:bg-[#1d4ed8] whitespace-nowrap"
               >
-                تحميل دارة أوم (12V)
+                دارة أوم
+              </button>
+              <button
+                type="button"
+                onClick={() => loadDemoPreset('series_lamps')}
+                className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-extrabold text-white hover:bg-emerald-500 whitespace-nowrap"
+              >
+                توالي
+              </button>
+              <button
+                type="button"
+                onClick={() => loadDemoPreset('parallel_lamps')}
+                className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-extrabold text-[#0f172a] hover:bg-amber-400 whitespace-nowrap"
+              >
+                توازي
               </button>
             </div>
           </div>
         )}
-        {customWires.length > 0 && !armedKind && !wireMode && (
-          <div className="pointer-events-none absolute bottom-2 left-3 z-10 rounded-lg border border-sky-500/30 bg-[#061020]/90 px-2 py-0.5 text-[10px] font-medium text-sky-200">
+        {!hudHidden && customWires.length > 0 && !armedKind && !wireMode && (
+          <div
+            className={`hidden sm:block pointer-events-none absolute bottom-2 left-3 z-10 rounded-lg border px-2 py-0.5 text-[10px] font-medium ${surfacePanel}`}
+          >
             انقر على أي سلك لحذفه · {customWires.length} أسلاك موصولة
           </div>
         )}
       </div>
 
-      {/* Dark Navy & Electric Blue Draggable Instrument & Wire Tray */}
-      <div className="z-20 shrink-0 border-t border-sky-500/30 bg-[#09162b]">
-        <div className="flex items-center gap-1.5 overflow-x-auto px-2 py-1.5">
+      {/* Collapsible Draggable Instrument & Wire Tray */}
+      {!hudHidden && (
+      <div
+        className={`z-20 shrink-0 border-t pb-1 ${
+          isLight ? 'border-slate-200 bg-white' : 'border-sky-500/30 bg-[#09162b]'
+        }`}
+      >
+        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 md:flex-wrap md:overflow-x-visible">
           <button
             type="button"
             onClick={() => setTrayOpen((v) => !v)}
-            className="shrink-0 rounded-lg border border-sky-400/40 bg-[#10254a] px-2.5 py-1 text-[11px] font-bold text-sky-200 hover:bg-[#1a3970] whitespace-nowrap"
+            className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap ${surfaceBtn}`}
           >
-            {trayOpen ? 'إخفاء ▾' : `الأدوات (${INSTRUMENT_CATALOG.length}) ▴`}
+            {trayOpen ? 'إخفاء الأدوات ▾' : `الأدوات (${INSTRUMENT_CATALOG.length}) ▴`}
           </button>
 
           {trayOpen && categoryFilter !== 'wires' && (
             <div className="relative flex shrink-0 items-center">
-              <Search className="pointer-events-none absolute right-2 h-3 w-3 text-sky-400/70" />
+              <Search
+                className={`pointer-events-none absolute right-2 h-3 w-3 ${
+                  isLight ? 'text-slate-400' : 'text-sky-400/70'
+                }`}
+              />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="بحث..."
-                className="w-24 rounded-lg border border-sky-500/30 bg-[#061020] py-1 pr-6 pl-5 text-[11px] text-sky-50 placeholder-sky-300/45 outline-none focus:border-sky-400 sm:w-36"
+                className={`w-24 rounded-lg border py-1 pr-6 pl-5 text-[11px] outline-none focus:border-blue-500 sm:w-36 md:w-40 ${
+                  isLight
+                    ? 'border-slate-300 bg-[#f8fafc] text-slate-900 placeholder-slate-400'
+                    : 'border-sky-500/30 bg-[#061020] text-sky-50 placeholder-sky-300/45'
+                }`}
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute left-1.5 rounded p-0.5 text-sky-300/70 hover:text-white"
+                  className={`absolute left-1.5 rounded p-0.5 ${
+                    isLight ? 'text-slate-400 hover:text-slate-900' : 'text-sky-300/70 hover:text-white'
+                  }`}
                   title="مسح البحث"
                 >
                   <X className="h-3 w-3" />
@@ -3565,7 +3817,11 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           )}
 
           {trayOpen && (
-            <div className="flex shrink-0 items-center gap-1 border-l border-sky-500/25 pl-1.5">
+            <div
+              className={`flex shrink-0 items-center gap-1 border-l pl-1.5 ${
+                isLight ? 'border-slate-200' : 'border-sky-500/25'
+              }`}
+            >
               {(
                 [
                   ['all', 'كل المناهج'],
@@ -3578,9 +3834,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                   type="button"
                   onClick={() => setGradeFilter(gf)}
                   className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-extrabold transition whitespace-nowrap ${
-                    gradeFilter === gf
-                      ? 'bg-[#2563eb] text-white shadow-sm'
-                      : 'bg-[#0e203d] text-sky-200/80 hover:bg-[#142d54] hover:text-white'
+                    gradeFilter === gf ? 'bg-[#2563eb] text-white shadow-sm' : subtleBtn
                   }`}
                 >
                   {glbl}
@@ -3596,9 +3850,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                 type="button"
                 onClick={() => setCategoryFilter(tab.id)}
                 className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition whitespace-nowrap ${
-                  categoryFilter === tab.id
-                    ? 'bg-[#2563eb] text-white shadow-sm'
-                    : 'bg-[#0e203d] text-sky-200/80 hover:bg-[#142d54] hover:text-white'
+                  categoryFilter === tab.id ? 'bg-[#2563eb] text-white shadow-sm' : subtleBtn
                 }`}
               >
                 {tab.label}
@@ -3607,7 +3859,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         </div>
 
         {trayOpen && (
-          <div className="flex min-h-[78px] w-full shrink-0 items-center gap-2 overflow-x-auto px-2 pb-2.5 pt-1.5 touch-pan-x sm:px-2.5">
+          <div className="flex min-h-[86px] w-full shrink-0 items-stretch gap-2 overflow-x-auto px-2.5 pb-3 pt-1 touch-pan-x">
             {categoryFilter === 'wires' ? (
               <div className="flex flex-wrap items-center gap-2 py-1">
                 {WIRE_COLORS.map((wc, idx) => {
@@ -3623,9 +3875,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                         setArmedKind(null);
                       }}
                       className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition whitespace-nowrap ${
-                        active
-                          ? 'border-sky-300 bg-[#2563eb]/35 text-white'
-                          : 'border-sky-500/30 bg-[#0e203d] text-sky-100 hover:border-sky-400'
+                        active ? 'border-blue-500 bg-[#2563eb] text-white' : surfaceBtn
                       }`}
                     >
                       <span
@@ -3640,14 +3890,16 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                   <button
                     type="button"
                     onClick={() => setCustomWires([])}
-                    className="rounded-xl border border-red-400/45 bg-red-500/20 px-3 py-2 text-xs font-bold text-red-200 hover:bg-red-500/30 whitespace-nowrap"
+                    className="rounded-xl border border-red-400/45 bg-red-500/20 px-3 py-2 text-xs font-bold text-red-500 hover:bg-red-500/30 whitespace-nowrap"
                   >
                     حذف جميع الأسلاك ({customWires.length})
                   </button>
                 )}
               </div>
             ) : filteredCatalog.length === 0 ? (
-              <p className="py-2 text-xs text-sky-300/70">لا توجد أداة مطابقة للبحث.</p>
+              <p className={`py-2 text-xs ${isLight ? 'text-slate-500' : 'text-sky-300/70'}`}>
+                لا توجد أداة مطابقة للبحث.
+              </p>
             ) : (
               filteredCatalog.map((tool) => {
                 const isArmed = armedKind === tool.kind;
@@ -3672,11 +3924,13 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                       setWireStartId(null);
                       setArmedKind(isArmed ? null : tool.kind);
                     }}
-                    className={`relative flex min-h-[56px] shrink-0 cursor-grab active:cursor-grabbing flex-col items-start justify-between gap-1 overflow-hidden rounded-xl border px-3 py-2 text-right transition hover:-translate-y-0.5 ${
+                    className={`relative flex min-h-[60px] shrink-0 cursor-grab active:cursor-grabbing flex-col items-start justify-between gap-1 overflow-hidden rounded-xl border px-3 py-2 text-right transition hover:-translate-y-0.5 ${
                       isArmed
-                        ? 'border-sky-300 bg-[#2563eb] text-white shadow-[0_6px_18px_-6px_rgba(56,189,248,0.65)]'
-                        : 'border-sky-500/30 bg-[#0d1d38] text-sky-50 hover:border-sky-400'
-                    } ${isSmartBoard ? 'min-w-[134px] py-2.5' : 'min-w-[112px]'}`}
+                        ? 'border-blue-500 bg-[#2563eb] text-white shadow-[0_6px_18px_-6px_rgba(37,99,235,0.55)]'
+                        : isLight
+                          ? 'border-slate-200 bg-[#f8fbff] text-slate-900 hover:border-blue-400'
+                          : 'border-sky-500/30 bg-[#0d1d38] text-sky-50 hover:border-sky-400'
+                    } ${isSmartBoard ? 'min-w-[134px] py-2.5' : 'min-w-[116px]'}`}
                   >
                     <span
                       className="absolute inset-x-0 top-0 h-[3px] opacity-90"
@@ -3698,6 +3952,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };

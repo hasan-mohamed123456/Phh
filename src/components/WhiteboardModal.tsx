@@ -481,7 +481,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
                   title={`حجم ${s}`}
                 >
                   <span
-                    className="rounded-full bg-white"
+                    className="rounded-full bg-[#0f172a]"
                     style={{ width: Math.min(14, s + 2), height: Math.min(14, s + 2) }}
                   />
                 </button>

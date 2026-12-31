@@ -9,25 +9,23 @@ interface LabWorkbenchMeshR3FProps {
   armedToPlace: boolean;
   occupiedSlots: Set<number>;
   dropPreviewPoint?: [number, number] | null;
+  theme?: 'light' | 'dark';
   onSelectSlot: (slot: BenchSlot) => void;
   onClickMatPoint?: (x: number, z: number) => void;
   onClearSelection: () => void;
 }
 
-/**
- * Precision dark-navy anodized physics laboratory workbench with brushed metal grain,
- * electric-blue bevel inlays, ESD drafting mat, glowing corner bolts, rear power strip,
- * calibration brass weights, yellow aluminum ruler, coiled test leads, and live drop reticle.
- */
 export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
   showDropSlots,
   armedToPlace,
   occupiedSlots,
   dropPreviewPoint,
+  theme = 'dark',
   onSelectSlot,
   onClickMatPoint,
   onClearSelection,
 }) => {
+  const isLight = theme === 'light';
   const { gl } = useThree();
   const [hoveredSlot, setHoveredSlot] = useState<number | null>(null);
 
@@ -45,14 +43,14 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
 
   const { matTexture, oakTexture, floorTexture } = useMemo(() => {
     const maxAniso = gl.capabilities.getMaxAnisotropy();
-    const mat = createLabMatTexture();
-    const oak = createOakWoodTexture();
-    const floor = createStudioFloorTexture();
+    const mat = createLabMatTexture(theme);
+    const oak = createOakWoodTexture(theme);
+    const floor = createStudioFloorTexture(theme);
     mat.anisotropy = maxAniso;
     oak.anisotropy = maxAniso;
     floor.anisotropy = maxAniso;
     return { matTexture: mat, oakTexture: oak, floorTexture: floor };
-  }, [gl]);
+  }, [gl, theme]);
 
   useEffect(() => {
     return () => {
@@ -79,22 +77,30 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
         }}
       >
         <boxGeometry args={[11.6, 0.42, 7.1]} />
-        <meshStandardMaterial map={oakTexture} roughness={0.4} metalness={0.58} />
+        <meshStandardMaterial
+          map={oakTexture}
+          roughness={isLight ? 0.42 : 0.4}
+          metalness={isLight ? 0.25 : 0.58}
+        />
       </mesh>
 
-      {/* Recessed deep-navy structural sub-chassis */}
+      {/* Recessed structural sub-chassis */}
       <mesh position={[0, -0.49, 0]}>
         <boxGeometry args={[10.9, 0.12, 6.4]} />
-        <meshStandardMaterial color="#060f1f" roughness={0.46} metalness={0.68} />
+        <meshStandardMaterial
+          color={isLight ? '#b8c7dc' : '#060f1f'}
+          roughness={0.46}
+          metalness={isLight ? 0.35 : 0.68}
+        />
       </mesh>
 
-      {/* Luminous electric-blue precision edge bevel inlay */}
+      {/* Precision edge bevel inlay */}
       <mesh position={[0, -0.432, 0]}>
         <boxGeometry args={[11.46, 0.038, 6.96]} />
         <meshStandardMaterial
-          color="#38bdf8"
-          emissive="#2563eb"
-          emissiveIntensity={0.65}
+          color={isLight ? '#2563eb' : '#38bdf8'}
+          emissive={isLight ? '#1d4ed8' : '#2563eb'}
+          emissiveIntensity={isLight ? 0.22 : 0.65}
           roughness={0.22}
           metalness={0.4}
         />
@@ -140,11 +146,15 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
       ].map((r, i) => (
         <mesh key={i} position={r.pos} castShadow receiveShadow>
           <boxGeometry args={r.args} />
-          <meshStandardMaterial color="#0d1d38" metalness={0.78} roughness={0.26} />
+          <meshStandardMaterial
+            color={isLight ? '#64748b' : '#0d1d38'}
+            metalness={isLight ? 0.52 : 0.78}
+            roughness={isLight ? 0.34 : 0.26}
+          />
         </mesh>
       ))}
 
-      {/* Subtle electric-blue illuminated rail inner accents */}
+      {/* Illuminated rail inner accents */}
       {[
         { pos: [0, 0.036, 3.5] as [number, number, number], args: [11.46, 0.008, 0.022] as [number, number, number] },
         { pos: [0, 0.036, -3.5] as [number, number, number], args: [11.46, 0.008, 0.022] as [number, number, number] },
@@ -154,15 +164,15 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
         <mesh key={`accent-${i}`} position={strip.pos}>
           <boxGeometry args={strip.args} />
           <meshStandardMaterial
-            color="#38bdf8"
-            emissive="#0ea5e9"
-            emissiveIntensity={0.85}
+            color={isLight ? '#2563eb' : '#38bdf8'}
+            emissive={isLight ? '#2563eb' : '#0ea5e9'}
+            emissiveIntensity={isLight ? 0.32 : 0.85}
             roughness={0.2}
           />
         </mesh>
       ))}
 
-      {/* Corner mounting plates with electric-blue collars & gleaming brass hex bolts */}
+      {/* Corner mounting plates with collars & hex bolts */}
       {[
         [-5.73, 0.036, -3.47],
         [5.73, 0.036, -3.47],
@@ -172,11 +182,19 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
         <group key={i} position={[cx, cy, cz]}>
           <mesh>
             <boxGeometry args={[0.3, 0.022, 0.3]} />
-            <meshStandardMaterial color="#091529" metalness={0.8} roughness={0.26} />
+            <meshStandardMaterial
+              color={isLight ? '#475569' : '#091529'}
+              metalness={0.68}
+              roughness={0.28}
+            />
           </mesh>
           <mesh position={[0, 0.02, 0]}>
             <cylinderGeometry args={[0.056, 0.056, 0.024, 6]} />
-            <meshStandardMaterial color="#38bdf8" metalness={0.88} roughness={0.18} />
+            <meshStandardMaterial
+              color={isLight ? '#2563eb' : '#38bdf8'}
+              metalness={0.85}
+              roughness={0.2}
+            />
           </mesh>
         </group>
       ))}
@@ -284,25 +302,29 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
           </mesh>
           <mesh castShadow>
             <cylinderGeometry args={[0.14, 0.125, 1.36, 20]} />
-            <meshStandardMaterial color="#0b1930" metalness={0.74} roughness={0.32} />
+            <meshStandardMaterial
+              color={isLight ? '#94a3b8' : '#0b1930'}
+              metalness={isLight ? 0.52 : 0.74}
+              roughness={0.32}
+            />
           </mesh>
           <mesh position={[0, -0.68, 0]}>
             <cylinderGeometry args={[0.22, 0.25, 0.09, 20]} />
-            <meshStandardMaterial color="#040a16" roughness={0.86} />
+            <meshStandardMaterial color={isLight ? '#334155' : '#040a16'} roughness={0.86} />
           </mesh>
         </group>
       ))}
 
-      {/* Grounded dark ContactShadows across the ESD mat */}
+      {/* Grounded ContactShadows across the ESD mat */}
       {!isSoftwareGl && (
         <ContactShadows
           position={[0, 0.008, 0.14]}
-          opacity={0.44}
+          opacity={isLight ? 0.24 : 0.44}
           scale={11.5}
           blur={1.9}
           far={2.6}
           resolution={512}
-          color="#020617"
+          color={isLight ? '#334155' : '#020617'}
           frames={1}
         />
       )}

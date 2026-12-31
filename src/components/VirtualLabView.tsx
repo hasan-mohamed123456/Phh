@@ -17,7 +17,6 @@ import {
   Pause,
   Play,
   RotateCcw,
-  SlidersHorizontal,
   Square,
   Volume2,
   X,
@@ -61,6 +60,7 @@ interface VirtualLabViewProps {
   onAskTutor: (prompt: string, title: string, details: string) => void;
   onContextChange?: (title: string, details: string) => void;
   launchSeq?: number;
+  theme?: 'light' | 'dark';
 }
 
 const INITIAL_SIM_STATE: LabSimState = {
@@ -134,7 +134,7 @@ const INITIAL_SIM_STATE: LabSimState = {
 
 const ACTIVITY_PRESETS: Record<string, Partial<LabSimState>> = {
   // Grade 3 - Chapters 1 to 5
-  ch1_charges_attraction_repulsion: { chargeMethod: 'friction', rodPolarity: 'negative' },
+  ch1_charges_attraction_repulsion: { chargeMethod: 'friction', rodPolarity: 'negative', q1Uc: -5, q2Uc: -5, chargeProgress: 0.45 },
   electrostatics_charging: { chargeMethod: 'induction', rodPolarity: 'negative' },
   electroscope_lab: { chargeMethod: 'contact', rodPolarity: 'negative', electroscopeBaseCharge: 'neutral' },
   ch1_electroscope_induction: { chargeMethod: 'induction', rodPolarity: 'positive', electroscopeBaseCharge: 'neutral', grounded: false },
@@ -210,7 +210,9 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
   onAskTutor,
   onContextChange,
   launchSeq = 0,
+  theme = 'dark',
 }) => {
+  const isLight = theme === 'light';
   const voice = useVoiceNarration();
 
   const sourceExperiments = useMemo(
@@ -235,7 +237,6 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
   const [rcHistory, setRcHistory] = useState<{ t: number; v: number }[]>([{ t: 0, v: 0 }]);
   const [dragEnabled, setDragEnabled] = useState(false);
   const [inspectedTag, setInspectedTag] = useState<string | null>(null);
-  const [controlsHudOpen, setControlsHudOpen] = useState(false);
   const [expPickerOpen, setExpPickerOpen] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
   const [telemetryPos, setTelemetryPos] = useState({ x: 0, y: 0 });
@@ -288,7 +289,6 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
     setRcHistory([{ t: 0, v: 0 }]);
     setDragEnabled(false);
     setInspectedTag(null);
-    setControlsHudOpen(false);
     setExpPickerOpen(false);
     setSimState(getActivityPreset(activeExperimentId));
   }, [activeExperimentId]);
@@ -766,6 +766,18 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
         sub2Value: simState.isRunning ? 'يرصد' : 'متوقف',
       };
     }
+    if (activeExp.id === 'ch1_charges_attraction_repulsion') {
+      const sameSign = (simState.q1Uc > 0) === (simState.q2Uc > 0);
+      return {
+        status: sameSign ? 'شحنات متشابهة تتنافر' : 'شحنات مختلفة تتجاذب',
+        mainLabel: 'التأثير المتبادل',
+        mainValue: sameSign ? 'تنافر ⇄' : 'تجاذب ⇆',
+        sub1Label: 'المعلّقة',
+        sub1Value: simState.q1Uc > 0 ? 'زجاج (+)' : 'مطاط (−)',
+        sub2Label: 'المقرّبة',
+        sub2Value: simState.q2Uc > 0 ? 'زجاج (+)' : 'مطاط (−)',
+      };
+    }
     return {
       status: activeExp.isAlternativeInteractive ? 'نشاط تفاعلي بديل' : 'جاهز للتشغيل',
       mainLabel: 'قوة التأثير',
@@ -824,7 +836,9 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
   const narrationText = `${activeExp.title}. الهدف: ${activeExp.objective}. الاستنتاج العلمي: ${activeExp.conclusion}.`;
 
   const containerClass = fullscreen
-    ? 'fixed inset-0 z-[70] flex h-dvh w-screen flex-col gap-2 bg-[#eef3f9] p-1.5 sm:p-2.5 overflow-hidden'
+    ? `fixed inset-0 z-[70] flex h-dvh w-screen flex-col gap-2 p-1.5 sm:p-2.5 overflow-hidden ${
+        isLight ? 'bg-[#edf3fb]' : 'bg-[#061020]'
+      }`
     : 'flex flex-col gap-2 animate-lab-enter';
 
   return (
@@ -881,7 +895,6 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
               type="button"
               onClick={() => {
                 setExpPickerOpen((v) => !v);
-                setControlsHudOpen(false);
                 setShowStepsDrawer(false);
               }}
               className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-2 py-1 text-[11px] font-extrabold whitespace-nowrap ${
@@ -953,7 +966,6 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
               <button
                 onClick={() => {
                   setShowStepsDrawer((v) => !v);
-                  setControlsHudOpen(false);
                   setExpPickerOpen(false);
                 }}
                 className={`hidden sm:flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold whitespace-nowrap ${
@@ -1017,7 +1029,6 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
             type="button"
             onClick={() => {
               setExpPickerOpen((v) => !v);
-              setControlsHudOpen(false);
               setShowStepsDrawer(false);
             }}
             className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-2 py-1 text-[11px] font-extrabold whitespace-nowrap ${
@@ -1045,7 +1056,6 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
             type="button"
             onClick={() => {
               setShowStepsDrawer((v) => !v);
-              setControlsHudOpen(false);
               setExpPickerOpen(false);
             }}
             className={`shrink-0 rounded-lg p-1.5 ${
@@ -1089,12 +1099,14 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
       {/* Main Workspace: Dynamic full-height stage (clears mobile bottom dock cleanly) */}
       {viewTab === 'r3f' ? (
         <div
-          className={`relative flex w-full max-w-full min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-[#eef3f9] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_20px_50px_-24px_rgba(15,23,42,0.18)] transition-shadow duration-300 ${
+          className={`relative flex w-full max-w-full min-w-0 flex-col overflow-hidden rounded-3xl border shadow-[0_20px_50px_-24px_rgba(2,132,199,0.28)] transition-shadow duration-300 ${
+            isLight ? 'border-slate-300/80 bg-[#edf3fb]' : 'border-sky-500/35 bg-[#061020]'
+          } ${
             fullscreen
               ? 'flex-1 min-h-0'
               : isMobile
                 ? 'h-[calc(100dvh-232px)] min-h-[378px]'
-                : 'h-[calc(100dvh-200px)] min-h-[410px] md:h-[calc(100dvh-135px)] md:min-h-[560px]'
+                : 'h-[calc(100dvh-200px)] min-h-[410px] md:h-[calc(100dvh-142px)] md:min-h-[560px]'
           }`}
         >
           <ModularBenchR3F
@@ -1114,14 +1126,17 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
             zoomSignal={zoomSignal}
             isSmartBoard={isSmart}
             flowSpeedMult={flowSpeedMult}
+            theme={theme}
           />
         </div>
       ) : (
         <div
-          className={`relative flex w-full max-w-full min-w-0 flex-col overflow-hidden rounded-3xl border bg-[#eef3f9] transition-[border-color,box-shadow] duration-300 ${
+          className={`relative flex w-full max-w-full min-w-0 flex-col overflow-hidden rounded-3xl border transition-[border-color,box-shadow] duration-300 ${
+            isLight ? 'bg-[#edf3fb]' : 'bg-[#061020]'
+          } ${
             simState.isRunning
-              ? 'border-[#2563eb]/45 shadow-[0_20px_50px_-20px_rgba(37,99,235,0.25),0_0_0_1px_rgba(37,99,235,0.18)]'
-              : 'border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_20px_50px_-24px_rgba(15,23,42,0.18)]'
+              ? 'border-sky-400/55 shadow-[0_20px_50px_-20px_rgba(56,189,248,0.28),0_0_0_1px_rgba(56,189,248,0.22)]'
+              : 'border-sky-500/30 shadow-[0_20px_50px_-24px_rgba(2,132,199,0.25)]'
           } ${
             fullscreen
               ? 'flex-1 min-h-0'
@@ -1133,44 +1148,6 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
           {/* Simple Single-Row Stage Toolbar with Top-Down Camera Toggle */}
           <div className="z-20 flex shrink-0 items-center justify-between gap-1.5 border-b border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur-xl sm:px-3">
             <div className="flex min-w-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setControlsHudOpen((v) => !v);
-                  setShowStepsDrawer(false);
-                  setExpPickerOpen(false);
-                  setHudHidden(false);
-                }}
-                className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap sm:text-xs ${
-                  controlsHudOpen
-                    ? 'bg-[#facc15] text-[#0f172a]'
-                    : 'border border-slate-200 bg-[#e8f0fe] text-amber-900 hover:bg-blue-100'
-                }`}
-                title="إعدادات التجربة والتحكم الفيزيائي"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                تحكم
-              </button>
-              {viewTab === '3d' &&
-                (activeExp.simMode === 'electroscope_lab' ||
-                  activeExp.simMode === 'electrostatics_charging') && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSimState((prev) => ({
-                        ...prev,
-                        rodPolarity: prev.rodPolarity === 'positive' ? 'negative' : 'positive',
-                      }))
-                    }
-                    className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold whitespace-nowrap sm:text-xs ${
-                      simState.rodPolarity === 'positive'
-                        ? 'bg-amber-400/25 text-[#0f172a] ring-1 ring-yellow-400/50'
-                        : 'bg-[#eff4fb] text-slate-800 ring-1 ring-amber-400/35'
-                    }`}
-                  >
-                    {simState.rodPolarity === 'positive' ? 'زجاج (+)' : 'بلاستك (−)'}
-                  </button>
-                )}
               {activeExp.simMode === 'circuit_rc_visual' && (
                 <button
                   onClick={() => setDragEnabled((v) => !v)}
@@ -1203,13 +1180,6 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                 </button>
               )}
               <button
-                onClick={() => setCameraResetSignal((n) => n + 1)}
-                className="rounded-lg px-2 py-1.5 text-[11px] font-bold text-slate-800 hover:bg-blue-50 whitespace-nowrap"
-                title="إعادة زاوية الكاميرا"
-              >
-                توسيط
-              </button>
-              <button
                 type="button"
                 onClick={() => setHudHidden((v) => !v)}
                 className={`rounded-lg p-1.5 ${
@@ -1218,20 +1188,6 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                 title={hudHidden ? 'إظهار القراءات' : 'إخفاء القراءات للتركيز على المجسمات'}
               >
                 {hudHidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-              </button>
-              <button
-                onClick={() => setZoomSignal((z) => ({ delta: -1.4, seq: z.seq + 1 }))}
-                className="hidden sm:inline-flex rounded-lg p-1.5 text-slate-800 hover:bg-blue-50"
-                title="تقريب"
-              >
-                <ZoomIn className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => setZoomSignal((z) => ({ delta: 1.4, seq: z.seq + 1 }))}
-                className="hidden sm:inline-flex rounded-lg p-1.5 text-slate-800 hover:bg-blue-50"
-                title="إبعاد"
-              >
-                <ZoomOut className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -1376,27 +1332,73 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
               </div>
             )}
 
-              <div className="h-full w-full">
+              <div className="relative h-full w-full">
               {viewTab === '3d' ? (
-                <LabWorkbench3D
-                  simMode={activeExp.simMode}
-                  experimentId={activeExp.id}
-                  simState={simState}
-                  cameraResetSignal={cameraResetSignal}
-                  cameraView={cameraView}
-                  zoomSignal={zoomSignal}
-                  dragEnabled={dragEnabled}
-                  isSmartBoard={isSmart}
-                  onDirectStateChange={(patch) => setSimState((prev) => ({ ...prev, ...patch }))}
-                  onInspectApparatus={(tag) => setInspectedTag(tag)}
-                />
+                <>
+                  <LabWorkbench3D
+                    simMode={activeExp.simMode}
+                    experimentId={activeExp.id}
+                    simState={simState}
+                    cameraResetSignal={cameraResetSignal}
+                    cameraView={cameraView}
+                    zoomSignal={zoomSignal}
+                    dragEnabled={dragEnabled}
+                    isSmartBoard={isSmart}
+                    theme={theme}
+                    onDirectStateChange={(patch) => setSimState((prev) => ({ ...prev, ...patch }))}
+                    onInspectApparatus={(tag) => setInspectedTag(tag)}
+                  />
+                  {/* Compact Horizontal 3D Camera Controls Dock at Top-Left */}
+                  <div
+                    className={`pointer-events-auto absolute left-2 top-2 z-20 flex flex-row items-center gap-0.5 rounded-xl border p-0.5 shadow-lg ${
+                      isLight
+                        ? 'border-slate-300/85 bg-white/95 text-slate-700'
+                        : 'border-sky-400/45 bg-[#09162b]/95 text-sky-200'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setZoomSignal((z) => ({ delta: -1.4, seq: z.seq + 1 }))}
+                      className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 sm:h-8 sm:w-8 ${
+                        isLight ? 'hover:bg-blue-50' : 'hover:bg-[#142d54] hover:text-white'
+                      }`}
+                      title="تكبير (تقريب الكاميرا)"
+                      aria-label="تكبير"
+                    >
+                      <ZoomIn className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setZoomSignal((z) => ({ delta: 1.4, seq: z.seq + 1 }))}
+                      className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 sm:h-8 sm:w-8 ${
+                        isLight ? 'hover:bg-blue-50' : 'hover:bg-[#142d54] hover:text-white'
+                      }`}
+                      title="تصغير (إبعاد الكاميرا)"
+                      aria-label="تصغير"
+                    >
+                      <ZoomOut className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                    </button>
+                    <div className={`h-4 w-px ${isLight ? 'bg-slate-200' : 'bg-sky-500/25'}`} />
+                    <button
+                      type="button"
+                      onClick={() => setCameraResetSignal((n) => n + 1)}
+                      className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 sm:h-8 sm:w-8 ${
+                        isLight ? 'hover:bg-blue-50' : 'hover:bg-[#142d54] hover:text-white'
+                      }`}
+                      title="إعادة توسيط الكاميرا"
+                      aria-label="توسيط الكاميرا"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </>
               ) : (
                 <SchematicView simMode={activeExp.simMode} simState={simState} rcHistory={rcHistory} />
               )}
             </div>
 
             {/* Contextual Popup when tapping any 3D object in guided simulation */}
-            {viewTab === '3d' && inspectedTag && !controlsHudOpen && !expPickerOpen && (() => {
+            {viewTab === '3d' && inspectedTag && !expPickerOpen && (() => {
               const m = activeExp.simMode;
               let title = 'خيارات العنصر';
               let chips: { label: string; active: boolean; onClick: () => void }[] = [];
@@ -1409,6 +1411,14 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                   { label: '+ حاجز ماء', active: simState.barrierType === 'water', onClick: () => setSimState((p) => ({ ...p, barrierType: 'water' })) },
                   { label: '+ يد إنسان', active: simState.barrierType === 'hand', onClick: () => setSimState((p) => ({ ...p, barrierType: 'hand' })) },
                   { label: simState.showIronFilings ? 'إخفاء برادة الحديد' : '+ برادة حديد', active: simState.showIronFilings, onClick: () => setSimState((p) => ({ ...p, showIronFilings: !p.showIronFilings })) },
+                ];
+              } else if (activeExp.id === 'ch1_charges_attraction_repulsion') {
+                title = inspectedTag === 'rod2' ? 'الساق المقرّبة:' : 'تبديل نوع الساقين (ص 11):';
+                chips = [
+                  { label: 'معلقة: مطاط (−)', active: simState.q1Uc < 0, onClick: () => setSimState((p) => ({ ...p, q1Uc: -5 })) },
+                  { label: 'معلقة: زجاج (+)', active: simState.q1Uc > 0, onClick: () => setSimState((p) => ({ ...p, q1Uc: 5 })) },
+                  { label: 'مقربة: مطاط (−)', active: simState.q2Uc < 0, onClick: () => setSimState((p) => ({ ...p, q2Uc: -5 })) },
+                  { label: 'مقربة: زجاج (+)', active: simState.q2Uc > 0, onClick: () => setSimState((p) => ({ ...p, q2Uc: 5 })) },
                 ];
               } else if (m === 'electrostatics_charging' || m === 'electroscope_lab') {
                 title = inspectedTag === 'sphere' || inspectedTag === 'electroscope' ? 'إضافات للشحن:' : 'خيارات الساق:';
@@ -1516,626 +1526,6 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
               );
             })()}
 
-            {!hudHidden && !inspectedTag && !controlsHudOpen && !showStepsDrawer && (
-              <div className="pointer-events-none absolute bottom-12 right-3 left-3 text-right text-[10px] sm:text-[11px] text-slate-700/85 drop-shadow">
-                {isMobile
-                  ? 'حرّك الكاميرا بالإصبع · اضغط على أي مجسم لخياراته · «تحكم» للإعدادات'
-                  : 'اسحب للتدوير · انقر على أي أداة لخياراتها أو للتفاعل معها · «تحكم» للإعدادات'}
-              </div>
-            )}
-
-            {/* On-screen Floating Controls Drawer (replaces bottom controls section completely!) */}
-            {controlsHudOpen && (
-              <div className="animate-hud-pop pointer-events-auto absolute inset-x-2 bottom-11 z-30 max-h-[58%] overflow-y-auto rounded-2xl border border-amber-500/30 bg-white/95 p-3 shadow-2xl backdrop-blur-md md:left-auto md:right-3 md:w-[460px]">
-                <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-slate-200 pb-2 text-xs font-bold text-slate-800">
-                  <div className="flex items-center gap-1.5">
-                    <SlidersHorizontal className="h-3.5 w-3.5 text-amber-700" />
-                    <span>إعدادات التجربة والتحكم الفيزيائي</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setControlsHudOpen(false)}
-                    className="rounded-md bg-slate-900/8 p-1 text-slate-700 hover:text-[#0f172a]"
-                    title="إغلاق"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-        {/* RC Capacitor Controls */}
-        {activeExp.simMode === 'circuit_rc_visual' && (
-          <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <label className="block space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="text-slate-700">جهد المصدر</span>
-                  <span className="font-mono-num font-bold text-amber-700">{simState.rcVoltage} V</span>
-                </div>
-                <input
-                  type="range"
-                  min={5}
-                  max={24}
-                  value={simState.rcVoltage}
-                  onChange={(e) => setSimState((p) => ({ ...p, rcVoltage: Number(e.target.value) }))}
-                  className="lab-slider w-full"
-                />
-              </label>
-              <label className="block space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="text-slate-700">المقاومة (R)</span>
-                  <span className="font-mono-num font-bold text-amber-700">{simState.rcResistanceKOhm} kΩ</span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={50}
-                  value={simState.rcResistanceKOhm}
-                  onChange={(e) => setSimState((p) => ({ ...p, rcResistanceKOhm: Number(e.target.value) }))}
-                  className="lab-slider w-full"
-                />
-              </label>
-              <label className="block space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="text-slate-700">سعة المتسعة (C)</span>
-                  <span className="font-mono-num font-bold text-amber-700">{simState.rcCapacitanceUf} µF</span>
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={1000}
-                  value={simState.rcCapacitanceUf}
-                  onChange={(e) => setSimState((p) => ({ ...p, rcCapacitanceUf: Number(e.target.value) }))}
-                  className="lab-slider w-full"
-                />
-              </label>
-            </div>
-            <div className="flex items-center gap-2">
-              {(['charge', 'off', 'discharge'] as const).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setRcMode(m)}
-                  className={`flex-1 rounded-xl font-bold transition whitespace-nowrap ${
-                    isSmart ? 'px-7 py-3.5 text-lg' : 'px-5 py-2.5 text-sm'
-                  } ${
-                    simState.rcSwitch === m
-                      ? m === 'discharge'
-                        ? 'bg-orange-500 text-white'
-                        : 'bg-[#facc15] text-[#0f172a]'
-                      : 'border border-slate-200 bg-[#eff4fb] text-slate-800 hover:bg-blue-100'
-                  }`}
-                >
-                  {m === 'charge' ? 'شحن' : m === 'off' ? 'فصل' : 'تفريغ'}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Electrostatics Controls */}
-        {activeExp.simMode === 'electrostatics_charging' && (
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="flex gap-2">
-              {(['friction', 'contact', 'induction'] as const).map((cm) => (
-                <button
-                  key={cm}
-                  onClick={() => setSimState((p) => ({ ...p, chargeMethod: cm }))}
-                  className={`flex-1 rounded-xl py-2 text-xs font-bold transition ${
-                    simState.chargeMethod === cm ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#eff4fb] text-slate-800'
-                  }`}
-                >
-                  {cm === 'friction' ? 'بالدلك' : cm === 'contact' ? 'بالتماس' : 'بالحث'}
-                </button>
-              ))}
-            </div>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs">
-                <span>مقدار التقريب / الدلك</span>
-                <span className="font-mono-num text-amber-700">{Math.round(simState.chargeProgress * 100)}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={Math.round(simState.chargeProgress * 100)}
-                onChange={(e) => setSimState((p) => ({ ...p, chargeProgress: Number(e.target.value) / 100 }))}
-                className="lab-slider w-full"
-              />
-            </label>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setSimState((p) => ({ ...p, rodPolarity: p.rodPolarity === 'negative' ? 'positive' : 'negative' }))}
-                className="flex-1 rounded-xl border border-slate-200 bg-[#eff4fb] py-2 text-xs font-bold text-slate-800"
-              >
-                الساق: {simState.rodPolarity === 'negative' ? 'مطاط (−)' : 'زجاج (+)'}
-              </button>
-              <button
-                onClick={() => setSimState((p) => ({ ...p, grounded: !p.grounded }))}
-                className={`flex-1 rounded-xl py-2 text-xs font-bold transition ${
-                  simState.grounded ? 'bg-emerald-500 text-white' : 'border border-emerald-500/30 bg-[#eff4fb] text-emerald-700'
-                }`}
-              >
-                {simState.grounded ? 'التأريض متصل' : 'وصل بالأرض'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Electroscope Controls */}
-        {activeExp.simMode === 'electroscope_lab' && (
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="flex gap-2">
-              {(['neutral', 'positive', 'negative'] as const).map((bc) => (
-                <button
-                  key={bc}
-                  onClick={() => setSimState((p) => ({ ...p, electroscopeBaseCharge: bc }))}
-                  className={`flex-1 rounded-xl py-2 text-xs font-bold ${
-                    simState.electroscopeBaseCharge === bc ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#eff4fb] text-slate-800'
-                  }`}
-                >
-                  {bc === 'neutral' ? 'متعادل' : bc === 'positive' ? 'موجب (+)' : 'سالب (−)'}
-                </button>
-              ))}
-            </div>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs">
-                <span>تقريب الساق من القرص</span>
-                <span className="font-mono-num text-amber-700">{Math.round(simState.chargeProgress * 100)}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={Math.round(simState.chargeProgress * 100)}
-                onChange={(e) => setSimState((p) => ({ ...p, chargeProgress: Number(e.target.value) / 100 }))}
-                className="lab-slider w-full"
-              />
-            </label>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setSimState((p) => ({ ...p, rodPolarity: p.rodPolarity === 'negative' ? 'positive' : 'negative' }))}
-                className="flex-1 rounded-xl bg-[#eff4fb] py-2 text-xs font-bold text-slate-800"
-              >
-                شحنة الساق: {simState.rodPolarity === 'negative' ? 'سالبة (−)' : 'موجبة (+)'}
-              </button>
-              <button
-                onClick={() => setSimState((p) => ({ ...p, grounded: !p.grounded }))}
-                className={`flex-1 rounded-xl py-2 text-xs font-bold ${
-                  simState.grounded ? 'bg-emerald-500 text-white' : 'bg-[#eff4fb] text-emerald-700'
-                }`}
-              >
-                {simState.grounded ? 'قطع التأريض' : 'تأريض القرص'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Coulomb Controls */}
-        {activeExp.simMode === 'coulomb_lab' && (
-          <div className="grid gap-4 sm:grid-cols-3">
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs">
-                <span>الشحنة الأولى (q₁)</span>
-                <span className="font-mono-num text-amber-700">{simState.q1Uc} µC</span>
-              </div>
-              <input type="range" min={-10} max={10} value={simState.q1Uc} onChange={(e) => setSimState((p) => ({ ...p, q1Uc: Number(e.target.value) || 1 }))} className="lab-slider w-full" />
-            </label>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs">
-                <span>الشحنة الثانية (q₂)</span>
-                <span className="font-mono-num text-amber-700">{simState.q2Uc} µC</span>
-              </div>
-              <input type="range" min={-10} max={10} value={simState.q2Uc} onChange={(e) => setSimState((p) => ({ ...p, q2Uc: Number(e.target.value) || -1 }))} className="lab-slider w-full" />
-            </label>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs">
-                <span>البعد بين الشحنتين (r)</span>
-                <span className="font-mono-num text-amber-700">{simState.distanceCm} cm</span>
-              </div>
-              <input type="range" min={4} max={30} value={simState.distanceCm} onChange={(e) => setSimState((p) => ({ ...p, distanceCm: Number(e.target.value) }))} className="lab-slider w-full" />
-            </label>
-          </div>
-        )}
-
-        {/* Magnetism Controls */}
-        {activeExp.simMode === 'magnetism_field' && (
-          <div className="grid gap-4 md:grid-cols-3">
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs">
-                <span>شدة المغناطيس</span>
-                <span className="font-mono-num text-amber-700">{simState.magnetStrength.toFixed(1)}×</span>
-              </div>
-              <input type="range" min={5} max={16} value={simState.magnetStrength * 10} onChange={(e) => setSimState((p) => ({ ...p, magnetStrength: Number(e.target.value) / 10 }))} className="lab-slider w-full" />
-            </label>
-            <button
-              onClick={() => setSimState((p) => ({ ...p, showIronFilings: !p.showIronFilings }))}
-              className={`rounded-xl py-2.5 text-xs font-bold ${simState.showIronFilings ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#eff4fb] text-slate-800'}`}
-            >
-              {simState.showIronFilings ? 'إخفاء برادة الحديد' : 'إظهار برادة الحديد'}
-            </button>
-            <div className="flex flex-wrap gap-1.5">
-              {(['none', 'hand', 'cardboard', 'water'] as const).map((b) => (
-                <button
-                  key={b}
-                  onClick={() =>
-                    setSimState((p) => ({
-                      ...p,
-                      barrierType: b,
-                      showIronFilings: b === 'hand' ? false : p.showIronFilings,
-                    }))
-                  }
-                  className={`flex-1 rounded-xl px-2 py-2 text-xs font-bold whitespace-nowrap ${simState.barrierType === b ? 'bg-[#2563eb] text-white' : 'bg-[#eff4fb] text-slate-800'}`}
-                >
-                  {b === 'none' ? 'بدون حاجز' : b === 'hand' ? 'يد الإنسان' : b === 'cardboard' ? 'كارتون' : 'ماء'}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Ohm's Law & Circuits Controls */}
-        {activeExp.simMode === 'circuit_ohms_law' && (
-          <div className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              {(['single', 'series', 'parallel', 'short'] as const).map((cm) => (
-                <button
-                  key={cm}
-                  onClick={() => setSimState((p) => ({ ...p, circuitMode: cm }))}
-                  className={`rounded-xl px-4 py-2 text-xs font-bold ${
-                    simState.circuitMode === cm ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#eff4fb] text-slate-800'
-                  }`}
-                >
-                  {cm === 'single' ? 'مقاومة مفردة' : cm === 'series' ? 'توالي' : cm === 'parallel' ? 'توازي' : 'دائرة قصيرة'}
-                </button>
-              ))}
-              <button
-                onClick={() => setSimState((p) => ({ ...p, switchClosed: !p.switchClosed }))}
-                className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
-                  simState.switchClosed
-                    ? 'bg-emerald-500 text-white'
-                    : 'border border-red-400/50 bg-red-500/25 text-red-800'
-                }`}
-              >
-                {simState.switchClosed ? 'المفتاح شغّال (التيار ينساب)' : 'المفتاح مطفأ (0 A — لا ينساب تيار)'}
-              </button>
-              <button
-                onClick={() => setSimState((p) => ({ ...p, wrongAmmeterParallel: !p.wrongAmmeterParallel }))}
-                className={`rounded-xl px-4 py-2 text-xs font-bold ${simState.wrongAmmeterParallel ? 'bg-red-500 text-white' : 'border border-red-500/30 bg-[#eff4fb] text-red-700'}`}
-              >
-                اختبار خطأ ربط الأميتر
-              </button>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <label className="block space-y-1">
-                <div className="flex justify-between text-xs"><span>فرق الجهد (V)</span><span className="font-mono-num text-amber-700">{simState.circuitVoltage} V</span></div>
-                <input type="range" min={3} max={24} value={simState.circuitVoltage} onChange={(e) => setSimState((p) => ({ ...p, circuitVoltage: Number(e.target.value) }))} className="lab-slider w-full" />
-              </label>
-              <label className="block space-y-1">
-                <div className="flex justify-between text-xs"><span>المقاومة الأولى (R₁)</span><span className="font-mono-num text-amber-700">{simState.r1Ohm} Ω</span></div>
-                <input type="range" min={1} max={20} value={simState.r1Ohm} onChange={(e) => setSimState((p) => ({ ...p, r1Ohm: Number(e.target.value) }))} className="lab-slider w-full" />
-              </label>
-              <label className="block space-y-1">
-                <div className="flex justify-between text-xs"><span>المقاومة الثانية (R₂)</span><span className="font-mono-num text-amber-700">{simState.r2Ohm} Ω</span></div>
-                <input type="range" min={1} max={20} value={simState.r2Ohm} onChange={(e) => setSimState((p) => ({ ...p, r2Ohm: Number(e.target.value) }))} className="lab-slider w-full" />
-              </label>
-            </div>
-          </div>
-        )}
-
-        {/* Battery / Lemon Cell */}
-        {activeExp.simMode === 'battery_lemon_cell' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex gap-2">
-              <button onClick={() => setSimState((p) => ({ ...p, cellType: 'lemon' }))} className={`flex-1 rounded-xl py-2.5 text-sm font-bold ${simState.cellType === 'lemon' ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#eff4fb] text-slate-800'}`}>بطارية الليمون</button>
-              <button onClick={() => setSimState((p) => ({ ...p, cellType: 'voltaic' }))} className={`flex-1 rounded-xl py-2.5 text-sm font-bold ${simState.cellType === 'voltaic' ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#eff4fb] text-slate-800'}`}>الخلية البسيطة (H₂SO₄)</button>
-            </div>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>تركيز المحلول الحامضي</span><span className="font-mono-num text-amber-700">{Math.round(simState.acidConcentration * 100)}%</span></div>
-              <input type="range" min={30} max={100} value={Math.round(simState.acidConcentration * 100)} onChange={(e) => setSimState((p) => ({ ...p, acidConcentration: Number(e.target.value) / 100 }))} className="lab-slider w-full" />
-            </label>
-          </div>
-        )}
-
-        {/* Power & Safety Appliances */}
-        {activeExp.simMode === 'power_safety_lab' && (
-          <div className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  ['heater', 'مدفأة زيتية (1600W)'],
-                  ['iron', 'مكواة (1000W)'],
-                  ['washer', 'غسالة (500W)'],
-                  ['fan', 'مروحة (200W)'],
-                  ['lamp', 'مصباح (100W)'],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  onClick={() =>
-                    setSimState((p) => ({
-                      ...p,
-                      mainsAppliances: { ...p.mainsAppliances, [key]: !p.mainsAppliances[key] },
-                    }))
-                  }
-                  className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                    simState.mainsAppliances[key] ? 'bg-[#2563eb] text-white' : 'bg-[#eff4fb] text-slate-700'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-              {simState.fuseBlown && (
-                <button
-                  onClick={() => setSimState((p) => ({ ...p, fuseBlown: false, mainsAppliances: { heater: false, iron: false, washer: false, lamp: true, fan: true } }))}
-                  className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-[#0f172a]"
-                >
-                  استبدال الفاصم وإعادة التشغيل
-                </button>
-              )}
-            </div>
-            <label className="block max-w-xs space-y-1">
-              <div className="flex justify-between text-xs"><span>حد الفاصم الكهربائي (Fuse)</span><span className="font-mono-num text-amber-700">{simState.fuseLimitA} A</span></div>
-              <input type="range" min={5} max={20} value={simState.fuseLimitA} onChange={(e) => setSimState((p) => ({ ...p, fuseLimitA: Number(e.target.value), fuseBlown: false }))} className="lab-slider w-full" />
-            </label>
-          </div>
-        )}
-
-        {/* Oersted & Electromagnet */}
-        {activeExp.simMode === 'electromagnetism_oersted' && (
-          <div className="grid gap-4 md:grid-cols-3">
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>شدة التيار المستمر</span><span className="font-mono-num text-amber-700">{simState.emCurrentA.toFixed(1)} A</span></div>
-              <input type="range" min={0} max={50} value={simState.emCurrentA * 10} onChange={(e) => setSimState((p) => ({ ...p, emCurrentA: Number(e.target.value) / 10 }))} className="lab-slider w-full" />
-            </label>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>عدد لفات الملف</span><span className="font-mono-num text-amber-700">{simState.emTurns}</span></div>
-              <input type="range" min={20} max={300} value={simState.emTurns} onChange={(e) => setSimState((p) => ({ ...p, emTurns: Number(e.target.value) }))} className="lab-slider w-full" />
-            </label>
-            <button onClick={() => setSimState((p) => ({ ...p, emReversed: !p.emReversed }))} className="rounded-xl bg-yellow-400 py-2.5 text-sm font-bold text-[#0f172a]">
-              عكس قطبية البطارية ({simState.emReversed ? 'معكوسة' : 'اعتيادية'})
-            </button>
-          </div>
-        )}
-
-        {/* Electromagnetic Induction AC/DC Generator */}
-        {activeExp.simMode === 'electromagnetic_induction' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex gap-2">
-              <button onClick={() => setSimState((p) => ({ ...p, genType: 'ac' }))} className={`flex-1 rounded-xl py-2.5 text-sm font-bold ${simState.genType === 'ac' ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#eff4fb] text-slate-800'}`}>مولد AC (حلقتان)</button>
-              <button onClick={() => setSimState((p) => ({ ...p, genType: 'dc' }))} className={`flex-1 rounded-xl py-2.5 text-sm font-bold ${simState.genType === 'dc' ? 'bg-emerald-500 text-white' : 'bg-[#eff4fb] text-slate-800'}`}>مولد DC (المبادل)</button>
-            </div>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>سرعة دوران الملف</span><span className="font-mono-num text-amber-700">{simState.genSpeedRpm} RPM</span></div>
-              <input type="range" min={30} max={300} value={simState.genSpeedRpm} onChange={(e) => setSimState((p) => ({ ...p, genSpeedRpm: Number(e.target.value) }))} className="lab-slider w-full" />
-            </label>
-          </div>
-        )}
-
-        {/* Transformer */}
-        {activeExp.simMode === 'transformer_lab' && (
-          <div className="space-y-3">
-            <div className="flex gap-2">
-              <button onClick={() => setSimState((p) => ({ ...p, trSourceType: 'ac' }))} className={`rounded-xl px-4 py-2 text-xs font-bold ${simState.trSourceType === 'ac' ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#eff4fb] text-slate-800'}`}>مصدر متناوب (AC)</button>
-              <button onClick={() => setSimState((p) => ({ ...p, trSourceType: 'dc' }))} className={`rounded-xl px-4 py-2 text-xs font-bold ${simState.trSourceType === 'dc' ? 'bg-red-500 text-white' : 'bg-[#eff4fb] text-slate-800'}`}>اختبار بطارية (DC)</button>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <label className="block space-y-1">
-                <div className="flex justify-between text-xs"><span>لفات الابتدائي (N₁)</span><span className="font-mono-num text-amber-700">{simState.trN1}</span></div>
-                <input type="range" min={100} max={2000} step={50} value={simState.trN1} onChange={(e) => setSimState((p) => ({ ...p, trN1: Number(e.target.value) }))} className="lab-slider w-full" />
-              </label>
-              <label className="block space-y-1">
-                <div className="flex justify-between text-xs"><span>لفات الثانوي (N₂)</span><span className="font-mono-num text-amber-700">{simState.trN2}</span></div>
-                <input type="range" min={50} max={2000} step={50} value={simState.trN2} onChange={(e) => setSimState((p) => ({ ...p, trN2: Number(e.target.value) }))} className="lab-slider w-full" />
-              </label>
-              <label className="block space-y-1">
-                <div className="flex justify-between text-xs"><span>الفولطية الداخلة (V₁)</span><span className="font-mono-num text-amber-700">{simState.trV1} V</span></div>
-                <input type="range" min={12} max={240} value={simState.trV1} onChange={(e) => setSimState((p) => ({ ...p, trV1: Number(e.target.value) }))} className="lab-slider w-full" />
-              </label>
-            </div>
-          </div>
-        )}
-
-        {/* Energy Sources */}
-        {activeExp.simMode === 'energy_sources_lab' && (
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="flex gap-2">
-              {(['solar', 'wind', 'hydro'] as const).map((es) => (
-                <button key={es} onClick={() => setSimState((p) => ({ ...p, energySource: es }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.energySource === es ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#eff4fb] text-slate-800'}`}>
-                  {es === 'solar' ? 'شمسية' : es === 'wind' ? 'رياح' : 'مائية'}
-                </button>
-              ))}
-            </div>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>شدة الضوء / ارتفاع الماء</span><span className="font-mono-num text-amber-700">{simState.energySource === 'hydro' ? `${simState.waterHeadM} m` : `${simState.sunIntensity}%`}</span></div>
-              <input
-                type="range"
-                min={10}
-                max={100}
-                value={simState.energySource === 'hydro' ? simState.waterHeadM : simState.sunIntensity}
-                onChange={(e) =>
-                  setSimState((p) =>
-                    p.energySource === 'hydro' ? { ...p, waterHeadM: Number(e.target.value) } : { ...p, sunIntensity: Number(e.target.value) }
-                  )
-                }
-                className="lab-slider w-full"
-              />
-            </label>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>سرعة الرياح</span><span className="font-mono-num text-amber-700">{simState.windSpeedMs.toFixed(1)} m/s</span></div>
-              <input type="range" min={10} max={150} value={Math.round(simState.windSpeedMs * 10)} onChange={(e) => setSimState((p) => ({ ...p, windSpeedMs: Number(e.target.value) / 10 }))} className="lab-slider w-full" />
-            </label>
-          </div>
-        )}
-
-        {/* Atmosphere & Waves */}
-        {activeExp.simMode === 'atmosphere_waves_lab' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>الارتفاع عن سطح الأرض</span><span className="font-mono-num text-amber-700">{simState.altitudeKm} km</span></div>
-              <input type="range" min={0} max={550} value={simState.altitudeKm} onChange={(e) => setSimState((p) => ({ ...p, altitudeKm: Number(e.target.value) }))} className="lab-slider w-full" />
-            </label>
-            <div className="flex gap-2">
-              {(['ground', 'sky', 'microwave'] as const).map((wt) => (
-                <button key={wt} onClick={() => setSimState((p) => ({ ...p, waveType: wt }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.waveType === wt ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#eff4fb] text-slate-800'}`}>
-                  {wt === 'ground' ? 'موجات أرضية' : wt === 'sky' ? 'موجات سماوية' : 'مايكرووية'}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Grade 6 Eddy Currents Controls */}
-        {activeExp.simMode === 'g6_eddy_currents' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex gap-2">
-              <button onClick={() => setSimState((p) => ({ ...p, eddyPlateType: 'solid' }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.eddyPlateType === 'solid' ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#eff4fb] text-slate-800'}`}>صفيحة كاملة (عزم كبح)</button>
-              <button onClick={() => setSimState((p) => ({ ...p, eddyPlateType: 'slotted' }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.eddyPlateType === 'slotted' ? 'bg-emerald-500 text-white' : 'bg-[#eff4fb] text-slate-800'}`}>صفيحة مشطية (مقطّعة)</button>
-            </div>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>قوة المغناطيس</span><span className="font-mono-num text-amber-700">{simState.magnetStrength.toFixed(1)}×</span></div>
-              <input type="range" min={5} max={18} value={simState.magnetStrength * 10} onChange={(e) => setSimState((p) => ({ ...p, magnetStrength: Number(e.target.value) / 10 }))} className="lab-slider w-full" />
-            </label>
-          </div>
-        )}
-
-        {/* Grade 6 Self Induction Controls */}
-        {activeExp.simMode === 'g6_self_induction' && (
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              onClick={() => setSimState((p) => ({ ...p, switchClosed: !p.switchClosed }))}
-              className={`rounded-xl px-5 py-2.5 text-xs font-bold transition ${
-                simState.switchClosed ? 'bg-emerald-500 text-white' : 'bg-[#2563eb] text-white'
-              }`}
-            >
-              {simState.switchClosed ? 'فتح المفتاح (إشعال مصباح النيون لحظياً)' : 'إغلاق المفتاح'}
-            </button>
-            <span className="text-xs text-slate-700">الجهد المتولد عند الفتح: <strong className="text-amber-700">&gt; 80 V (لحظي)</strong></span>
-          </div>
-        )}
-
-        {/* Grade 6 AC Inductor Reactance Controls */}
-        {activeExp.simMode === 'g6_ac_inductor_lab' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>تردد المصدر المتناوب (f)</span><span className="font-mono-num text-amber-700">{simState.acFreqHz} Hz</span></div>
-              <input type="range" min={10} max={200} step={5} value={simState.acFreqHz} onChange={(e) => setSimState((p) => ({ ...p, acFreqHz: Number(e.target.value) }))} className="lab-slider w-full" />
-            </label>
-            <div className="flex gap-2">
-              <button onClick={() => setSimState((p) => ({ ...p, inductorCoreIn: false }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${!simState.inductorCoreIn ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#eff4fb] text-slate-800'}`}>ملف مجوّف (قلب هوائي)</button>
-              <button onClick={() => setSimState((p) => ({ ...p, inductorCoreIn: true }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.inductorCoreIn ? 'bg-[#2563eb] text-white' : 'bg-[#eff4fb] text-slate-800'}`}>إدخال قلب الحديد المطاوع</button>
-            </div>
-          </div>
-        )}
-
-        {/* Grade 6 Hertz Electromagnetic Waves Controls */}
-        {activeExp.simMode === 'g6_hertz_waves_lab' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>زاوية دوران حلقة الاستقبال (θ)</span><span className="font-mono-num text-amber-700">{simState.opticsAngleDeg}°</span></div>
-              <input type="range" min={0} max={90} value={simState.opticsAngleDeg} onChange={(e) => setSimState((p) => ({ ...p, opticsAngleDeg: Number(e.target.value) }))} className="lab-slider w-full" />
-            </label>
-            <div className="flex items-center rounded-xl border border-slate-200 bg-[#f4f7fb] px-3 py-2 text-xs font-medium text-slate-800">
-              عند θ = 0° يتطابق الاستقطاب وتقفز الشرارة؛ وعند 90° ينعدم الاستقبال.
-            </div>
-          </div>
-        )}
-
-        {/* Grade 6 Optics / Interference / Young / Polarization / Brewster Controls */}
-        {activeExp.simMode === 'g6_optics_lab' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>الطول الموجي (λ)</span><span className="font-mono-num text-amber-700">{simState.opticsWavelengthNm} nm</span></div>
-              <input type="range" min={380} max={720} value={simState.opticsWavelengthNm} onChange={(e) => setSimState((p) => ({ ...p, opticsWavelengthNm: Number(e.target.value) }))} className="lab-slider w-full" />
-            </label>
-            {activeExp.id === 'g6_polarization' || activeExp.id === 'g6_wave_polarization' || activeExp.id === 'g6_polarizer_intensity' || activeExp.id === 'g6_brewster' ? (
-              <label className="block space-y-1">
-                <div className="flex justify-between text-xs"><span>{activeExp.id === 'g6_brewster' ? 'زاوية السقوط (θ)' : 'زاوية المحلّل (θ)'}</span><span className="font-mono-num text-amber-700">{simState.opticsAngleDeg}°</span></div>
-                <input type="range" min={0} max={90} value={simState.opticsAngleDeg} onChange={(e) => setSimState((p) => ({ ...p, opticsAngleDeg: Number(e.target.value) }))} className="lab-slider w-full" />
-              </label>
-            ) : (
-              <label className="block space-y-1">
-                <div className="flex justify-between text-xs"><span>عرض الشق أو البعد (a / d)</span><span className="font-mono-num text-amber-700">{simState.opticsSlitMm} mm</span></div>
-                <input type="range" min={0.2} max={1.5} step={0.1} value={simState.opticsSlitMm} onChange={(e) => setSimState((p) => ({ ...p, opticsSlitMm: Number(e.target.value) }))} className="lab-slider w-full" />
-              </label>
-            )}
-          </div>
-        )}
-
-        {/* Grade 6 Modern Physics Controls (Photoelectric & Heisenberg) */}
-        {activeExp.simMode === 'g6_modern_physics_lab' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>طول موجة الضوء الساقط (λ)</span><span className="font-mono-num text-amber-700">{simState.opticsWavelengthNm} nm</span></div>
-              <input type="range" min={250} max={650} value={simState.opticsWavelengthNm} onChange={(e) => setSimState((p) => ({ ...p, opticsWavelengthNm: Number(e.target.value) }))} className="lab-slider w-full" />
-            </label>
-            {activeExp.id === 'g6_heisenberg' ? (
-              <label className="block space-y-1">
-                <div className="flex justify-between text-xs"><span>عرض شق الموضع (Δx)</span><span className="font-mono-num text-amber-700">{simState.opticsSlitMm.toFixed(1)} mm</span></div>
-                <input type="range" min={0.2} max={1.5} step={0.1} value={simState.opticsSlitMm} onChange={(e) => setSimState((p) => ({ ...p, opticsSlitMm: Number(e.target.value) }))} className="lab-slider w-full" />
-              </label>
-            ) : (
-              <label className="block space-y-1">
-                <div className="flex justify-between text-xs"><span>جهد الإيقاف (Stopping Voltage)</span><span className="font-mono-num text-amber-700">{simState.stoppingVoltage.toFixed(1)} V</span></div>
-                <input type="range" min={0} max={3.0} step={0.1} value={simState.stoppingVoltage} onChange={(e) => setSimState((p) => ({ ...p, stoppingVoltage: Number(e.target.value) }))} className="lab-slider w-full" />
-              </label>
-            )}
-          </div>
-        )}
-
-        {/* Grade 6 Electronics Controls */}
-        {activeExp.simMode === 'g6_electronics_lab' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex gap-2">
-              <button onClick={() => setSimState((p) => ({ ...p, diodeBias: 'forward' }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.diodeBias === 'forward' ? 'bg-emerald-500 text-white' : 'bg-[#eff4fb] text-slate-800'}`}>انحياز أمامي (توصيل)</button>
-              <button onClick={() => setSimState((p) => ({ ...p, diodeBias: 'reverse' }))} className={`flex-1 rounded-xl py-2 text-xs font-bold ${simState.diodeBias === 'reverse' ? 'bg-red-500 text-white' : 'bg-[#eff4fb] text-slate-800'}`}>انحياز عكسي (عزل)</button>
-            </div>
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>تيار القاعدة (I_B)</span><span className="font-mono-num text-amber-700">{simState.transistorIbUa} µA</span></div>
-              <input type="range" min={10} max={120} value={simState.transistorIbUa} onChange={(e) => setSimState((p) => ({ ...p, transistorIbUa: Number(e.target.value) }))} className="lab-slider w-full" />
-            </label>
-          </div>
-        )}
-
-        {/* Grade 6 Atomic Spectra & Laser Controls */}
-        {activeExp.simMode === 'g6_spectra_laser_lab' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block space-y-1">
-              <div className="flex justify-between text-xs"><span>نسبة الضخ الكهربائي / التهييج</span><span className="font-mono-num text-amber-800">{simState.laserPumpPct}%</span></div>
-              <input type="range" min={10} max={100} value={simState.laserPumpPct} onChange={(e) => setSimState((p) => ({ ...p, laserPumpPct: Number(e.target.value) }))} className="lab-slider w-full" />
-            </label>
-            <div className="flex items-center rounded-xl border border-slate-200 bg-[#f4f7fb] px-3 py-2 text-xs font-medium text-slate-800">
-              {activeExp.id === 'g6_laser_principle'
-                ? 'ارفع الضخ ≥ 55% لتحقيق التوزيع المعكوس وإطلاق شعاع الليزر المتشاكه.'
-                : 'تظهر الخطوط الطيفية المميزة لذرة الهيدروجين (سلسلة بالمر المرئية).'}
-            </div>
-          </div>
-        )}
-
-        {/* Grade 6 Nuclear Decay & Shielding Controls */}
-        {activeExp.simMode === 'g6_nuclear_lab' && (
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['none', 'بدون حاجز (1280 CPM)'],
-                ['paper', 'حاجز ورقي (يوقف ألفا α)'],
-                ['aluminum', 'صفيحة ألومنيوم (يوقف α و β)'],
-                ['lead', 'درع رصاص سميك (يضعف γ)'],
-              ] as const
-            ).map(([shield, lbl]) => (
-              <button
-                key={shield}
-                onClick={() => setSimState((p) => ({ ...p, radiationShield: shield }))}
-                className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold transition whitespace-nowrap ${
-                  simState.radiationShield === shield ? 'bg-[#2563eb] text-white' : 'bg-[#eff4fb] text-slate-800 hover:bg-blue-100'
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
-        )}
-          </div>
-            )}
-
             {/* Floating Steps Overlay directly inside the 3D screen */}
             {showStepsDrawer && (
               <div className="animate-hud-pop pointer-events-auto absolute inset-x-2 bottom-11 z-30 max-h-[58%] overflow-y-auto rounded-2xl border border-amber-500/30 bg-white/96 p-3.5 shadow-2xl backdrop-blur-md">
@@ -2197,22 +1587,6 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     إعادة
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setControlsHudOpen((v) => !v);
-                      setShowStepsDrawer(false);
-                    }}
-                    className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold whitespace-nowrap sm:px-2.5 ${
-                      controlsHudOpen
-                        ? 'bg-[#facc15] text-[#0f172a]'
-                        : 'border border-slate-200 bg-[#e8f0fe] text-amber-900 hover:border-amber-400/45 hover:bg-blue-100'
-                    }`}
-                  >
-                    <SlidersHorizontal className="h-3.5 w-3.5" />
-                    <span className="sm:hidden">إعدادات</span>
-                    <span className="hidden sm:inline">إعدادات التجربة</span>
                   </button>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">

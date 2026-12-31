@@ -5,18 +5,25 @@ import * as THREE from 'three';
  * Zero external image/network dependencies — works 100% offline.
  */
 
-export function createLabMatTexture(): THREE.CanvasTexture {
+export function createLabMatTexture(theme: 'light' | 'dark' = 'dark'): THREE.CanvasTexture {
+  const isLight = theme === 'light';
   const size = 1024;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  // Deep dark-navy ESD anti-static precision drafting mat
+  // ESD anti-static precision drafting mat harmonized with app theme
   const grad = ctx.createRadialGradient(size / 2, size / 2, 80, size / 2, size / 2, size * 0.78);
-  grad.addColorStop(0, '#0f2344');
-  grad.addColorStop(0.55, '#0a1932');
-  grad.addColorStop(1, '#050d1c');
+  if (isLight) {
+    grad.addColorStop(0, '#f8fbff');
+    grad.addColorStop(0.6, '#ebf2fb');
+    grad.addColorStop(1, '#dbe6f5');
+  } else {
+    grad.addColorStop(0, '#0f2344');
+    grad.addColorStop(0.55, '#0a1932');
+    grad.addColorStop(1, '#050d1c');
+  }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
@@ -24,12 +31,18 @@ export function createLabMatTexture(): THREE.CanvasTexture {
   for (let i = 0; i < 8000; i++) {
     const gx = (i * 197.3) % size;
     const gy = (i * 353.7) % size;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.022)' : 'rgba(2, 6, 23, 0.08)';
+    ctx.fillStyle = isLight
+      ? i % 2 === 0
+        ? 'rgba(37, 99, 235, 0.025)'
+        : 'rgba(15, 23, 42, 0.022)'
+      : i % 2 === 0
+        ? 'rgba(56, 189, 248, 0.022)'
+        : 'rgba(2, 6, 23, 0.08)';
     ctx.fillRect(gx, gy, 2, 2);
   }
 
-  // Ultra-fine millimeter grid (electric blue)
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.11)';
+  // Ultra-fine millimeter grid
+  ctx.strokeStyle = isLight ? 'rgba(37, 99, 235, 0.09)' : 'rgba(56, 189, 248, 0.11)';
   ctx.lineWidth = 1;
   const stepSmall = size / 40;
   for (let i = 0; i <= 40; i++) {
@@ -44,8 +57,8 @@ export function createLabMatTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  // Major crisp centimeter grid (bright electric cyan-blue)
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+  // Major crisp centimeter grid
+  ctx.strokeStyle = isLight ? 'rgba(37, 99, 235, 0.22)' : 'rgba(56, 189, 248, 0.28)';
   ctx.lineWidth = 1.5;
   const stepMajor = size / 8;
   for (let i = 1; i < 8; i++) {
@@ -61,7 +74,7 @@ export function createLabMatTexture(): THREE.CanvasTexture {
   }
 
   // Luminous intersection ticks at major grid nodes
-  ctx.fillStyle = 'rgba(125, 211, 252, 0.58)';
+  ctx.fillStyle = isLight ? 'rgba(37, 99, 235, 0.45)' : 'rgba(125, 211, 252, 0.58)';
   for (let xi = 1; xi < 8; xi++) {
     for (let yi = 1; yi < 8; yi++) {
       ctx.beginPath();
@@ -71,7 +84,7 @@ export function createLabMatTexture(): THREE.CanvasTexture {
   }
 
   // Center precision alignment reticle
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.52)';
+  ctx.strokeStyle = isLight ? 'rgba(37, 99, 235, 0.42)' : 'rgba(56, 189, 248, 0.52)';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, 28, 0, Math.PI * 2);
@@ -91,15 +104,15 @@ export function createLabMatTexture(): THREE.CanvasTexture {
   ctx.stroke();
 
   // Crisp double-line precision perimeter frame
-  ctx.strokeStyle = 'rgba(37, 99, 235, 0.72)';
+  ctx.strokeStyle = isLight ? 'rgba(37, 99, 235, 0.55)' : 'rgba(37, 99, 235, 0.72)';
   ctx.lineWidth = 3.5;
   ctx.strokeRect(20, 20, size - 40, size - 40);
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+  ctx.strokeStyle = isLight ? 'rgba(59, 130, 246, 0.32)' : 'rgba(56, 189, 248, 0.45)';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(30, 30, size - 60, size - 60);
 
-  // Electric-blue corner calibration brackets
-  ctx.strokeStyle = '#38bdf8';
+  // Corner calibration brackets
+  ctx.strokeStyle = isLight ? '#2563eb' : '#38bdf8';
   ctx.lineWidth = 4.5;
   const bl = 38;
   const inset = 20;
@@ -118,8 +131,8 @@ export function createLabMatTexture(): THREE.CanvasTexture {
   }
 
   // Sharp ruler ticks & CM numerals along top and bottom edges
-  ctx.fillStyle = 'rgba(186, 230, 253, 0.84)';
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+  ctx.fillStyle = isLight ? 'rgba(30, 64, 175, 0.78)' : 'rgba(186, 230, 253, 0.84)';
+  ctx.strokeStyle = isLight ? 'rgba(37, 99, 235, 0.48)' : 'rgba(56, 189, 248, 0.6)';
   ctx.lineWidth = 1.5;
   ctx.font = '600 15px "IBM Plex Mono", monospace';
   ctx.textAlign = 'center';
@@ -146,7 +159,7 @@ export function createLabMatTexture(): THREE.CanvasTexture {
 
   // Technical workbench engraving
   ctx.textAlign = 'left';
-  ctx.fillStyle = 'rgba(125, 211, 252, 0.72)';
+  ctx.fillStyle = isLight ? 'rgba(30, 64, 175, 0.62)' : 'rgba(125, 211, 252, 0.72)';
   ctx.font = '600 15px "IBM Plex Mono", monospace';
   ctx.fillText('PHYSICS LAB 3 · ESD WORKBENCH', 48, size - 44);
   ctx.textAlign = 'right';
@@ -158,9 +171,10 @@ export function createLabMatTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Dark-navy brushed anodized laboratory slab texture.
+ * Brushed anodized laboratory slab texture (porcelain silver in light mode, dark navy in dark mode).
  */
-export function createOakWoodTexture(): THREE.CanvasTexture {
+export function createOakWoodTexture(theme: 'light' | 'dark' = 'dark'): THREE.CanvasTexture {
+  const isLight = theme === 'light';
   const width = 1024;
   const height = 512;
   const canvas = document.createElement('canvas');
@@ -169,37 +183,50 @@ export function createOakWoodTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
 
   const baseGrad = ctx.createLinearGradient(0, 0, width, height);
-  baseGrad.addColorStop(0, '#0c1a33');
-  baseGrad.addColorStop(0.5, '#102446');
-  baseGrad.addColorStop(1, '#09152a');
+  if (isLight) {
+    baseGrad.addColorStop(0, '#dde7f4');
+    baseGrad.addColorStop(0.5, '#eaf1fa');
+    baseGrad.addColorStop(1, '#d3e0f0');
+  } else {
+    baseGrad.addColorStop(0, '#0c1a33');
+    baseGrad.addColorStop(0.5, '#102446');
+    baseGrad.addColorStop(1, '#09152a');
+  }
   ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // Machined anodized horizontal brushed grain
+  // Machined horizontal brushed grain
   for (let y = 0; y < height; y += 2) {
     const wave = Math.sin(y * 0.37) * 0.5 + Math.cos(y * 1.19) * 0.5;
-    ctx.fillStyle =
-      wave > 0
-        ? `rgba(56, 189, 248, ${(0.015 + wave * 0.025).toFixed(4)})`
-        : `rgba(2, 6, 23, ${(0.04 + -wave * 0.05).toFixed(4)})`;
+    if (isLight) {
+      ctx.fillStyle =
+        wave > 0
+          ? `rgba(255, 255, 255, ${(0.08 + wave * 0.08).toFixed(4)})`
+          : `rgba(30, 58, 138, ${(0.015 + -wave * 0.025).toFixed(4)})`;
+    } else {
+      ctx.fillStyle =
+        wave > 0
+          ? `rgba(56, 189, 248, ${(0.015 + wave * 0.025).toFixed(4)})`
+          : `rgba(2, 6, 23, ${(0.04 + -wave * 0.05).toFixed(4)})`;
+    }
     ctx.fillRect(0, y, width, 1);
   }
 
   // Subtle architectural panel seams
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.5)';
+  ctx.fillStyle = isLight ? 'rgba(148, 163, 184, 0.35)' : 'rgba(2, 6, 23, 0.5)';
   for (let s = 1; s < 4; s++) {
     ctx.fillRect(0, (s * height) / 4, width, 2);
   }
-  ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+  ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.5)' : 'rgba(56, 189, 248, 0.14)';
   for (let s = 1; s < 4; s++) {
     ctx.fillRect(0, (s * height) / 4 + 2, width, 1);
   }
 
-  // Soft electric-blue diagonal specular band
+  // Soft diagonal specular band
   const sheen = ctx.createLinearGradient(0, 0, width, height);
-  sheen.addColorStop(0, 'rgba(56, 189, 248, 0.09)');
+  sheen.addColorStop(0, isLight ? 'rgba(255, 255, 255, 0.25)' : 'rgba(56, 189, 248, 0.09)');
   sheen.addColorStop(0.48, 'rgba(56, 189, 248, 0)');
-  sheen.addColorStop(1, 'rgba(37, 99, 235, 0.08)');
+  sheen.addColorStop(1, isLight ? 'rgba(37, 99, 235, 0.07)' : 'rgba(37, 99, 235, 0.08)');
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, width, height);
 
@@ -211,9 +238,10 @@ export function createOakWoodTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Seamless deep slate-navy studio floor texture with subtle technical grid seams.
+ * Seamless studio floor texture with subtle technical grid seams.
  */
-export function createStudioFloorTexture(): THREE.CanvasTexture {
+export function createStudioFloorTexture(theme: 'light' | 'dark' = 'dark'): THREE.CanvasTexture {
+  const isLight = theme === 'light';
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -221,14 +249,20 @@ export function createStudioFloorTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
 
   const grad = ctx.createRadialGradient(size / 2, size / 2, 40, size / 2, size / 2, size * 0.72);
-  grad.addColorStop(0, '#0a162b');
-  grad.addColorStop(0.65, '#071122');
-  grad.addColorStop(1, '#040a16');
+  if (isLight) {
+    grad.addColorStop(0, '#f4f7fb');
+    grad.addColorStop(0.65, '#e8eef7');
+    grad.addColorStop(1, '#dce6f3');
+  } else {
+    grad.addColorStop(0, '#0a162b');
+    grad.addColorStop(0.65, '#071122');
+    grad.addColorStop(1, '#040a16');
+  }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle architectural tile seams tinted with electric blue
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+  // Subtle architectural tile seams
+  ctx.strokeStyle = isLight ? 'rgba(37, 99, 235, 0.075)' : 'rgba(56, 189, 248, 0.08)';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(0, 0, size / 2, size / 2);
   ctx.strokeRect(size / 2, 0, size / 2, size / 2);
@@ -238,7 +272,13 @@ export function createStudioFloorTexture(): THREE.CanvasTexture {
   for (let i = 0; i < 4000; i++) {
     const px = (i * 157.7) % size;
     const py = (i * 293.3) % size;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.018)' : 'rgba(0, 0, 0, 0.06)';
+    ctx.fillStyle = isLight
+      ? i % 2 === 0
+        ? 'rgba(37, 99, 235, 0.014)'
+        : 'rgba(15, 23, 42, 0.016)'
+      : i % 2 === 0
+        ? 'rgba(56, 189, 248, 0.018)'
+        : 'rgba(0, 0, 0, 0.06)';
     ctx.fillRect(px, py, 2, 2);
   }
 

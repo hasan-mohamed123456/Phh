@@ -9,40 +9,55 @@ import {
   FlaskConical,
   Loader2,
   Monitor,
+  Moon,
   PenTool,
   Presentation,
   Settings,
   Smartphone,
   Sparkles,
+  Sun,
   WifiOff,
 } from 'lucide-react';
 import { DeviceMode, VirtualLabView } from './components/VirtualLabView';
+import { WhiteboardModal } from './components/WhiteboardModal';
+import { SettingsModal } from './components/SettingsModal';
 import type { TutorContextInfo } from './components/AITutorDrawer';
 import { ExperimentCardData } from './data/experiments';
 
-const ExperimentsView = lazy(() =>
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  loader: () => Promise<{ default: T }>
+) {
+  return lazy(async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await loader();
+      } catch (err) {
+        lastError = err;
+        await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+      }
+    }
+    throw lastError;
+  });
+}
+
+const ExperimentsView = lazyWithRetry(() =>
   import('./components/ExperimentsView').then((m) => ({ default: m.ExperimentsView }))
 );
-const LawsCalculatorView = lazy(() =>
+const LawsCalculatorView = lazyWithRetry(() =>
   import('./components/LawsCalculatorView').then((m) => ({ default: m.LawsCalculatorView }))
 );
-const DiagramsView = lazy(() =>
+const DiagramsView = lazyWithRetry(() =>
   import('./components/DiagramsView').then((m) => ({ default: m.DiagramsView }))
 );
-const QuizzesView = lazy(() =>
+const QuizzesView = lazyWithRetry(() =>
   import('./components/QuizzesView').then((m) => ({ default: m.QuizzesView }))
 );
-const PhysicistsView = lazy(() =>
+const PhysicistsView = lazyWithRetry(() =>
   import('./components/PhysicistsView').then((m) => ({ default: m.PhysicistsView }))
 );
-const SettingsModal = lazy(() =>
-  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
-);
-const AITutorDrawer = lazy(() =>
+const AITutorDrawer = lazyWithRetry(() =>
   import('./components/AITutorDrawer').then((m) => ({ default: m.AITutorDrawer }))
-);
-const WhiteboardModal = lazy(() =>
-  import('./components/WhiteboardModal').then((m) => ({ default: m.WhiteboardModal }))
 );
 import { usePWAInstall } from './hooks/usePWAInstall';
 import {
@@ -74,6 +89,13 @@ function detectInitialDeviceMode(): DeviceMode {
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('lab');
   const [deviceMode, setDeviceMode] = useState<DeviceMode>(detectInitialDeviceMode);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem('physics-lab-theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
   const [activeExperimentId, setActiveExperimentId] = useState<string>('circuit_ohms_law');
   const [labLaunchSeq, setLabLaunchSeq] = useState(0);
   const [selectedExperimentCard, setSelectedExperimentCard] = useState<ExperimentCardData | null>(null);
@@ -120,6 +142,15 @@ export default function App() {
     if (!loaded) return;
     void saveProgress(progress);
   }, [progress, loaded]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem('physics-lab-theme', theme);
+    } catch {
+      // ignore storage quota/privacy restrictions
+    }
+  }, [theme]);
 
   const grade: CurriculumGrade = progress.curriculumGrade || 'grade3';
 
@@ -274,10 +305,25 @@ export default function App() {
             <button
               type="button"
               onClick={() => setTutorOpen(true)}
-              title="المساعد الذكي"
-              className="flex md:hidden items-center gap-1 rounded-xl bg-[#2563eb] px-2.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#1d4ed8] whitespace-nowrap"
+              title="المساعد الذكي (تلميحات وإرشادات بدون إعطاء الحل النهائي)"
+              className="flex items-center gap-1.5 rounded-xl bg-[#2563eb] px-2.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#1d4ed8] whitespace-nowrap"
             >
-              <Bot className="h-3.5 w-3.5" />
+              <Bot className="h-3.5 w-3.5 text-[#fde68a]" />
+              <span className="hidden lg:inline">المساعد الذكي</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              title={theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}
+              aria-label={theme === 'dark' ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي'}
+              className="flex items-center justify-center rounded-xl border border-slate-900/8 bg-white p-2 text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:bg-[#eff6ff] hover:text-[#1d4ed8]"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-3.5 w-3.5 text-amber-400" />
+              ) : (
+                <Moon className="h-3.5 w-3.5 text-slate-700" />
+              )}
             </button>
 
             <button
@@ -352,6 +398,7 @@ export default function App() {
                 launchSeq={labLaunchSeq}
                 deviceMode={deviceMode}
                 grade={grade}
+                theme={theme}
                 completedIds={progress.completedExperiments}
                 onMarkComplete={markExperimentComplete}
                 onOpenExperimentCard={handleOpenExperimentCard}
@@ -400,19 +447,6 @@ export default function App() {
           </Suspense>
         </div>
       </main>
-
-      {/* Floating AI Tutor Button (Desktop) */}
-      {!tutorOpen && (
-        <button
-          type="button"
-          onClick={() => setTutorOpen(true)}
-          title="المساعد الذكي (تلميحات وإرشادات بدون إعطاء الحل النهائي)"
-          className="fixed bottom-5 left-5 z-40 hidden md:flex items-center gap-2 rounded-2xl bg-gradient-to-l from-[#1d4ed8] to-[#2563eb] px-4 py-2.5 text-xs font-bold text-white shadow-[0_12px_28px_-8px_rgba(37,99,235,0.55)] ring-1 ring-blue-400/25 transition hover:-translate-y-0.5 hover:brightness-110 no-print"
-        >
-          <Bot className="h-4 w-4 text-[#fde68a]" />
-          <span>المساعد الذكي</span>
-        </button>
-      )}
 
       <Suspense fallback={null}>
         {tutorOpen && (
