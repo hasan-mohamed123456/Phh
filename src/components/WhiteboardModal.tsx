@@ -362,22 +362,22 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
   if (!open) return null;
 
   return (
-    <div className={`fixed inset-0 z-50 flex items-center justify-center bg-black/75 ${expanded ? 'p-0' : 'p-2 sm:p-4'}`}>
+    <div className={`fixed inset-0 z-50 flex items-center justify-center bg-[#0f172a]/45 ${expanded ? 'p-0' : 'p-2 sm:p-4'}`}>
       <div
         dir="rtl"
-        className={`flex w-full flex-col overflow-hidden border border-sky-500/35 bg-[#081526] shadow-2xl ${
+        className={`flex w-full flex-col overflow-hidden border border-amber-500/25 bg-[#fffdf4] shadow-2xl ${
           expanded ? 'h-full rounded-none' : 'h-[90vh] max-w-5xl rounded-2xl'
         }`}
       >
         {/* Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-[#0c1b30] px-3 py-2.5 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-[#f4f7fb] px-3 py-2.5 sm:px-4">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-slate-950">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#facc15] text-[#0f172a]">
               <PenTool className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-extrabold text-white">السبورة التفاعلية للكتابة والرسم</h2>
-              {titleHint && <p className="truncate text-[10px] text-amber-300">{titleHint}</p>}
+              <h2 className="truncate text-sm font-extrabold text-[#0f172a]">السبورة التفاعلية للكتابة والرسم</h2>
+              {titleHint && <p className="truncate text-[10px] text-amber-700">{titleHint}</p>}
             </div>
           </div>
 
@@ -386,7 +386,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
               type="button"
               onClick={handleUndo}
               disabled={!canUndo}
-              className="rounded-lg border border-sky-500/20 bg-[#071120] p-1.5 text-slate-200 hover:bg-[#10243f] disabled:opacity-35"
+              className="rounded-lg border border-slate-200 bg-[#f4f7fb] p-1.5 text-slate-800 hover:bg-[#eff4fb] disabled:opacity-35"
               title="تراجع"
             >
               <Undo2 className="h-4 w-4" />
@@ -395,7 +395,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
               type="button"
               onClick={handleRedo}
               disabled={!canRedo}
-              className="rounded-lg border border-sky-500/20 bg-[#071120] p-1.5 text-slate-200 hover:bg-[#10243f] disabled:opacity-35"
+              className="rounded-lg border border-slate-200 bg-[#f4f7fb] p-1.5 text-slate-800 hover:bg-[#eff4fb] disabled:opacity-35"
               title="إعادة"
             >
               <Redo2 className="h-4 w-4" />
@@ -403,7 +403,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
             <button
               type="button"
               onClick={handleClearAll}
-              className="flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/15 px-2.5 py-1.5 text-xs font-bold text-red-200 hover:bg-red-500/25"
+              className="flex items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/15 px-2.5 py-1.5 text-xs font-bold text-red-800 hover:bg-red-500/25"
               title="مسح السبورة بالكامل"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -412,7 +412,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
             <button
               type="button"
               onClick={handleDownload}
-              className="rounded-lg border border-emerald-500/35 bg-emerald-500/15 p-1.5 text-emerald-200 hover:bg-emerald-500/25"
+              className="rounded-lg border border-emerald-500/35 bg-emerald-500/15 p-1.5 text-emerald-800 hover:bg-emerald-500/25"
               title="حفظ السبورة كصورة PNG"
             >
               <Download className="h-4 w-4" />
@@ -420,7 +420,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
-              className="rounded-lg border border-sky-500/20 bg-[#071120] p-1.5 text-slate-200 hover:bg-[#10243f]"
+              className="rounded-lg border border-slate-200 bg-[#f4f7fb] p-1.5 text-slate-800 hover:bg-[#eff4fb]"
               title={expanded ? 'تصغير' : 'ملء الشاشة'}
             >
               {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -428,7 +428,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-sky-500/20 hover:text-white"
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-blue-50 hover:text-[#0f172a]"
               title="إغلاق"
             >
               <X className="h-5 w-5" />
@@ -437,9 +437,9 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
         </div>
 
         {/* Tools & Colors Toolbar */}
-        <div className="flex flex-col gap-2 border-b border-sky-500/20 bg-[#0a182c] px-3 py-2 sm:px-4">
+        <div className="flex flex-col gap-2 border-b border-slate-200 bg-[#fff9db] px-3 py-2 sm:px-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1 rounded-xl border border-sky-500/20 bg-[#071120] p-1">
+            <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-[#f4f7fb] p-1">
               {(
                 [
                   ['pen', 'قلم', PenTool],
@@ -455,9 +455,9 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
                   className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
                     tool === id
                       ? id === 'eraser'
-                        ? 'bg-amber-500 text-slate-950'
-                        : 'bg-sky-500 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
+                        ? 'bg-[#2563eb] text-white'
+                        : 'bg-[#facc15] text-[#0f172a]'
+                      : 'text-slate-700 hover:text-[#0f172a]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -466,7 +466,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
               ))}
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] text-slate-300">
+            <div className="flex items-center gap-2 text-[11px] text-slate-700">
               <span>الحجم:</span>
               {[2, 4, 7, 12].map((s) => (
                 <button
@@ -475,8 +475,8 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
                   onClick={() => setSize(s)}
                   className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${
                     size === s
-                      ? 'border-sky-400 bg-sky-500/25'
-                      : 'border-sky-500/15 bg-[#071120] hover:border-sky-400/50'
+                      ? 'border-amber-400 bg-blue-100'
+                      : 'border-slate-200 bg-[#f4f7fb] hover:border-amber-400/50'
                   }`}
                   title={`حجم ${s}`}
                 >
@@ -489,7 +489,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
             </div>
 
             <div className="flex items-center gap-1">
-              <Grid className="h-3.5 w-3.5 text-slate-400 ml-0.5" />
+              <Grid className="h-3.5 w-3.5 text-slate-500 ml-0.5" />
               {(['navy', 'chalk', 'white', 'grid'] as BoardBg[]).map((bgKey) => (
                 <button
                   key={bgKey}
@@ -497,8 +497,8 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
                   onClick={() => handleChangeBg(bgKey)}
                   className={`rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
                     boardBg === bgKey
-                      ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                      : 'border-sky-500/15 bg-[#071120] text-slate-400 hover:text-white'
+                      ? 'border-amber-400 bg-blue-100/80 text-amber-900'
+                      : 'border-slate-200 bg-[#f4f7fb] text-slate-500 hover:text-[#0f172a]'
                   }`}
                 >
                   {BG_STYLES[bgKey].label}
@@ -508,7 +508,7 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
           </div>
 
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            <span className="shrink-0 text-[11px] font-bold text-slate-400 ml-1">الألوان:</span>
+            <span className="shrink-0 text-[11px] font-bold text-slate-500 ml-1">الألوان:</span>
             {COLOR_PALETTE.map((c) => {
               const active = color.toLowerCase() === c.hex.toLowerCase() && tool !== 'eraser';
               return (
@@ -521,14 +521,14 @@ export const WhiteboardModal: React.FC<WhiteboardModalProps> = ({ open, onClose,
                     if (tool === 'eraser') setTool('pen');
                   }}
                   className={`h-7 w-7 shrink-0 rounded-full border-2 transition ${
-                    active ? 'scale-110 border-white ring-2 ring-sky-400' : 'border-slate-600 hover:scale-105'
+                    active ? 'scale-110 border-white ring-2 ring-amber-400' : 'border-slate-600 hover:scale-105'
                   }`}
                   style={{ backgroundColor: c.hex }}
                 />
               );
             })}
             <label
-              className="flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-sky-500/35 bg-[#071120] px-2 text-[10px] font-bold text-sky-200 hover:border-sky-400"
+              className="flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-amber-500/25 bg-[#f4f7fb] px-2 text-[10px] font-bold text-amber-900 hover:border-amber-400"
               title="اختيار لون مخصص"
             >
               <span>لون آخر</span>

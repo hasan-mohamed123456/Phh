@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import {
   Atom,
   Award,
@@ -7,6 +7,7 @@ import {
   Download,
   Eye,
   FlaskConical,
+  Loader2,
   Monitor,
   PenTool,
   Presentation,
@@ -16,15 +17,33 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { DeviceMode, VirtualLabView } from './components/VirtualLabView';
-import { ExperimentsView } from './components/ExperimentsView';
-import { LawsCalculatorView } from './components/LawsCalculatorView';
-import { DiagramsView } from './components/DiagramsView';
-import { QuizzesView } from './components/QuizzesView';
-import { PhysicistsView } from './components/PhysicistsView';
-import { SettingsModal } from './components/SettingsModal';
-import { AITutorDrawer, TutorContextInfo } from './components/AITutorDrawer';
-import { WhiteboardModal } from './components/WhiteboardModal';
+import type { TutorContextInfo } from './components/AITutorDrawer';
 import { ExperimentCardData } from './data/experiments';
+
+const ExperimentsView = lazy(() =>
+  import('./components/ExperimentsView').then((m) => ({ default: m.ExperimentsView }))
+);
+const LawsCalculatorView = lazy(() =>
+  import('./components/LawsCalculatorView').then((m) => ({ default: m.LawsCalculatorView }))
+);
+const DiagramsView = lazy(() =>
+  import('./components/DiagramsView').then((m) => ({ default: m.DiagramsView }))
+);
+const QuizzesView = lazy(() =>
+  import('./components/QuizzesView').then((m) => ({ default: m.QuizzesView }))
+);
+const PhysicistsView = lazy(() =>
+  import('./components/PhysicistsView').then((m) => ({ default: m.PhysicistsView }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
+);
+const AITutorDrawer = lazy(() =>
+  import('./components/AITutorDrawer').then((m) => ({ default: m.AITutorDrawer }))
+);
+const WhiteboardModal = lazy(() =>
+  import('./components/WhiteboardModal').then((m) => ({ default: m.WhiteboardModal }))
+);
 import { usePWAInstall } from './hooks/usePWAInstall';
 import {
   CurriculumGrade,
@@ -174,43 +193,55 @@ export default function App() {
   const isSmart = deviceMode === 'smartboard';
 
   return (
-    <div dir="rtl" className="flex min-h-screen flex-col bg-[#071120] text-slate-100">
-      {/* Clean Single-Line Header */}
-      <header className="sticky top-0 z-40 border-b border-sky-500/20 bg-[#081526] shadow-md no-print">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2.5 md:px-5">
+    <div dir="rtl" className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip text-[#0f172a]">
+      {/* Crisp Royal Blue to Sun-Gold Top Accent Ribbon */}
+      <div className="fixed inset-x-0 top-0 z-50 h-[3px] bg-gradient-to-l from-[#1d4ed8] via-[#2563eb] to-[#f59e0b] no-print" />
+
+      {/* Clean Frosted Scientific Studio Header */}
+      <header className="sticky top-[3px] z-40 border-b border-slate-900/8 bg-white/88 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_6px_22px_-16px_rgba(15,23,42,0.16)] no-print">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2 md:px-6 md:py-2.5">
           <button
+            type="button"
             onClick={() => setActiveTab('lab')}
-            className="flex shrink-0 items-center gap-2.5 text-right whitespace-nowrap"
+            className="group flex shrink-0 items-center gap-2 text-right whitespace-nowrap"
           >
-            <img src="/icon-192.png" alt="PHYSICS LAB" className="h-8 w-8 rounded-lg shadow-sm" />
-            <div>
-              <p className="font-mono-num text-sm font-extrabold tracking-wide text-white leading-none">
-                PHYSICS LAB <span className="text-[10px] font-bold text-sky-400">v1.2</span>
-              </p>
-              <p className={`text-[10px] font-semibold ${grade === 'grade6' ? 'text-amber-400' : 'text-sky-400'}`}>
-                {grade === 'grade6' ? 'فيزياء السادس العلمي' : 'فيزياء الثالث المتوسط'}
-              </p>
+            <div className="relative rounded-xl bg-gradient-to-br from-[#0f172a] to-[#1e3a8a] p-0.5 shadow-[0_3px_10px_-3px_rgba(37,99,235,0.45)] ring-1 ring-blue-500/25 transition group-hover:-translate-y-0.5">
+              <img src="/icon-192.png" alt="PHYSICS LAB" className="h-7 w-7 sm:h-8 sm:w-8 rounded-[10px]" />
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="font-mono-num text-sm sm:text-[15px] font-bold tracking-tight text-[#0f172a]">
+                PHYSICS LAB
+              </span>
+              <span className="hidden sm:inline text-slate-300" aria-hidden="true">·</span>
+              <span className="hidden sm:inline text-[11px] font-semibold text-slate-500">
+                {grade === 'grade6' ? 'السادس العلمي' : 'الثالث المتوسط'}
+              </span>
             </div>
           </button>
 
           {!isMobile && (
-            <nav className="hidden items-center gap-1 overflow-x-auto md:flex">
+            <nav
+              className="hidden items-center gap-0.5 rounded-2xl border border-slate-900/6 bg-[#eff4fb] p-1 md:flex"
+              aria-label="التنقل الرئيسي"
+            >
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
                 return (
                   <button
                     key={item.id}
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => setActiveTab(item.id)}
-                    className={`flex shrink-0 items-center gap-1.5 rounded-xl font-bold transition whitespace-nowrap ${
-                      isSmart ? 'px-4 py-2.5 text-sm' : 'px-3 py-2 text-xs'
+                    className={`relative flex shrink-0 items-center gap-1.5 rounded-xl font-bold transition whitespace-nowrap ${
+                      isSmart ? 'px-4 py-2 text-sm' : 'px-3.5 py-1.5 text-xs'
                     } ${
                       active
-                        ? 'bg-sky-500 text-slate-950'
-                        : 'text-slate-300 hover:bg-[#10243f] hover:text-white'
+                        ? 'bg-[#2563eb] text-white shadow-[0_4px_12px_-4px_rgba(37,99,235,0.55)]'
+                        : 'text-slate-600 hover:bg-white hover:text-[#0f172a]'
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${active ? 'text-[#fde68a]' : 'text-slate-400'}`} />
                     {item.label}
                   </button>
                 );
@@ -221,42 +252,46 @@ export default function App() {
           <div className="flex shrink-0 items-center gap-1.5">
             {canInstall && (
               <button
+                type="button"
                 onClick={() => void installApp()}
-                className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-2.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 whitespace-nowrap"
+                className="flex items-center gap-1 rounded-xl bg-[#2563eb] px-3 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-[#1d4ed8] whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5" />
-                تثبيت
+                <span className="hidden sm:inline">تثبيت</span>
               </button>
             )}
 
             <button
+              type="button"
               onClick={() => setWhiteboardOpen(true)}
               title="السبورة التفاعلية"
-              className="flex items-center gap-1 rounded-xl border border-sky-400/35 bg-sky-500/15 px-2 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/25 whitespace-nowrap"
+              className="flex items-center gap-1.5 rounded-xl border border-slate-900/8 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:bg-[#eff6ff] hover:text-[#1d4ed8] whitespace-nowrap"
             >
-              <PenTool className="h-4 w-4 text-sky-400" />
+              <PenTool className="h-3.5 w-3.5" />
               <span className="hidden lg:inline">السبورة</span>
             </button>
 
             <button
+              type="button"
               onClick={() => setTutorOpen(true)}
               title="المساعد الذكي"
-              className="flex md:hidden items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/15 px-2 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/25 whitespace-nowrap"
+              className="flex md:hidden items-center gap-1 rounded-xl bg-[#2563eb] px-2.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#1d4ed8] whitespace-nowrap"
             >
-              <Bot className="h-4 w-4 text-amber-400" />
+              <Bot className="h-3.5 w-3.5" />
             </button>
 
             <button
+              type="button"
               onClick={() => setSettingsOpen(true)}
               title="الإعدادات واختيار المنهج (الثالث / السادس)"
-              className="flex items-center gap-1 rounded-xl border border-sky-500/25 bg-[#0c1b30] px-2 py-1.5 text-xs font-bold text-slate-200 hover:border-sky-400 hover:text-white whitespace-nowrap"
+              className="flex items-center gap-1.5 rounded-xl border border-slate-900/8 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:bg-[#eff6ff] whitespace-nowrap"
             >
-              <Settings className="h-4 w-4 text-sky-400" />
+              <Settings className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{grade === 'grade6' ? 'السادس' : 'الثالث'}</span>
             </button>
 
             <div
-              className="flex items-center rounded-xl border border-sky-500/20 bg-[#071120] p-0.5"
+              className="hidden md:flex items-center rounded-xl border border-slate-900/6 bg-[#eff4fb] p-0.5"
               aria-label="وضع عرض الجهاز"
             >
               {(
@@ -268,15 +303,16 @@ export default function App() {
               ).map(([mode, Icon, label]) => (
                 <button
                   key={mode}
+                  type="button"
                   onClick={() => setDeviceMode(mode)}
                   title={label}
                   className={`rounded-lg p-1.5 transition ${
                     deviceMode === mode
-                      ? 'bg-sky-500 text-slate-950'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bg-white text-[#2563eb] shadow-sm ring-1 ring-slate-900/6'
+                      : 'text-slate-400 hover:text-[#0f172a]'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-3.5 w-3.5" />
                 </button>
               ))}
             </div>
@@ -285,125 +321,147 @@ export default function App() {
       </header>
 
       {!isOnline && (
-        <div className="flex items-center justify-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs font-semibold text-amber-200 no-print">
+        <div className="flex items-center justify-center gap-2 border-b border-blue-500/20 bg-[#0f172a] px-4 py-1.5 text-xs font-semibold text-[#fbbf24] no-print">
           <WifiOff className="h-3.5 w-3.5" />
           وضع دون إنترنت — جميع التجارب والاختبارات محفوظة محلياً
         </div>
       )}
 
       <main
-        className={`mx-auto w-full flex-1 px-3 py-4 md:px-5 md:py-5 ${
-          isSmart ? 'max-w-[1720px]' : isMobile ? 'max-w-lg pb-28' : 'max-w-[1520px]'
+        className={`mx-auto w-full min-w-0 flex-1 ${
+          activeTab === 'lab'
+            ? 'px-1.5 py-2 sm:px-3 sm:py-2.5 md:px-4 md:py-3'
+            : 'px-2.5 py-3 sm:px-4 sm:py-4 md:px-6 md:py-5'
+        } ${
+          isSmart ? 'max-w-[1720px]' : isMobile ? 'max-w-lg pb-24' : 'max-w-[1520px]'
         } ${isMobile ? '' : 'pb-24 md:pb-6'}`}
       >
-        {activeTab === 'lab' && (
-          <VirtualLabView
-            activeExperimentId={activeExperimentId}
-            onSelectExperiment={setActiveExperimentId}
-            launchSeq={labLaunchSeq}
-            deviceMode={deviceMode}
-            grade={grade}
-            completedIds={progress.completedExperiments}
-            onMarkComplete={markExperimentComplete}
-            onOpenExperimentCard={handleOpenExperimentCard}
-            onAskTutor={handleAskTutor}
-            onContextChange={handleLabContextChange}
-          />
-        )}
+        <div key={activeTab} className="animate-lab-enter">
+          <Suspense
+            fallback={
+              <div className="flex min-h-[280px] flex-col items-center justify-center gap-2.5 rounded-3xl border border-slate-900/8 bg-white p-8 text-slate-700 shadow-sm">
+                <Loader2 className="h-6 w-6 animate-spin text-[#2563eb]" />
+                <span className="text-xs font-bold">جارٍ التحميل...</span>
+              </div>
+            }
+          >
+            {activeTab === 'lab' && (
+              <VirtualLabView
+                activeExperimentId={activeExperimentId}
+                onSelectExperiment={setActiveExperimentId}
+                launchSeq={labLaunchSeq}
+                deviceMode={deviceMode}
+                grade={grade}
+                completedIds={progress.completedExperiments}
+                onMarkComplete={markExperimentComplete}
+                onOpenExperimentCard={handleOpenExperimentCard}
+                onAskTutor={handleAskTutor}
+                onContextChange={handleLabContextChange}
+              />
+            )}
 
-        {activeTab === 'experiments' && (
-          <ExperimentsView
-            deviceMode={deviceMode}
-            grade={grade}
-            completedIds={progress.completedExperiments}
-            selectedCard={selectedExperimentCard}
-            onSelectCard={setSelectedExperimentCard}
-            onMarkComplete={markExperimentComplete}
-            onLaunchIn3D={handleLaunchLab}
-            onAskTutor={handleAskTutor}
-          />
-        )}
+            {activeTab === 'experiments' && (
+              <ExperimentsView
+                deviceMode={deviceMode}
+                grade={grade}
+                completedIds={progress.completedExperiments}
+                selectedCard={selectedExperimentCard}
+                onSelectCard={setSelectedExperimentCard}
+                onMarkComplete={markExperimentComplete}
+                onLaunchIn3D={handleLaunchLab}
+                onAskTutor={handleAskTutor}
+              />
+            )}
 
-        {activeTab === 'laws' && (
-          <LawsCalculatorView
-            deviceMode={deviceMode}
-            onProblemSolved={handleProblemSolved}
-            onOpenWhiteboard={() => setWhiteboardOpen(true)}
-          />
-        )}
+            {activeTab === 'laws' && (
+              <LawsCalculatorView
+                deviceMode={deviceMode}
+                onProblemSolved={handleProblemSolved}
+                onOpenWhiteboard={() => setWhiteboardOpen(true)}
+              />
+            )}
 
-        {activeTab === 'diagrams' && <DiagramsView deviceMode={deviceMode} />}
+            {activeTab === 'diagrams' && <DiagramsView deviceMode={deviceMode} />}
 
-        {activeTab === 'physicists' && (
-          <PhysicistsView deviceMode={deviceMode} grade={grade} />
-        )}
+            {activeTab === 'physicists' && (
+              <PhysicistsView deviceMode={deviceMode} grade={grade} />
+            )}
 
-        {activeTab === 'quizzes' && (
-          <QuizzesView
-            deviceMode={deviceMode}
-            grade={grade}
-            recentAttempts={progress.quizAttempts}
-            onRecordAttempt={handleRecordQuizAttempt}
-            onAskTutor={handleAskTutor}
-            onProblemSolved={handleProblemSolved}
-          />
-        )}
+            {activeTab === 'quizzes' && (
+              <QuizzesView
+                deviceMode={deviceMode}
+                grade={grade}
+                recentAttempts={progress.quizAttempts}
+                onRecordAttempt={handleRecordQuizAttempt}
+                onAskTutor={handleAskTutor}
+                onProblemSolved={handleProblemSolved}
+              />
+            )}
+          </Suspense>
+        </div>
       </main>
 
-      {/* Floating AI Tutor Launch Button (desktop only so mobile 3D bench stays unobstructed) */}
+      {/* Floating AI Tutor Button (Desktop) */}
       {!tutorOpen && (
         <button
+          type="button"
           onClick={() => setTutorOpen(true)}
           title="المساعد الذكي (تلميحات وإرشادات بدون إعطاء الحل النهائي)"
-          className="fixed bottom-5 left-5 z-40 hidden md:flex items-center gap-2 rounded-2xl border border-amber-400/50 bg-[#0b1f3a] px-3.5 py-2.5 text-xs font-extrabold text-amber-200 shadow-2xl transition hover:bg-[#13325c] no-print"
+          className="fixed bottom-5 left-5 z-40 hidden md:flex items-center gap-2 rounded-2xl bg-gradient-to-l from-[#1d4ed8] to-[#2563eb] px-4 py-2.5 text-xs font-bold text-white shadow-[0_12px_28px_-8px_rgba(37,99,235,0.55)] ring-1 ring-blue-400/25 transition hover:-translate-y-0.5 hover:brightness-110 no-print"
         >
-          <Bot className="h-4 w-4 text-amber-400" />
+          <Bot className="h-4 w-4 text-[#fde68a]" />
           <span>المساعد الذكي</span>
         </button>
       )}
 
-      {/* AI Socratic Tutor Drawer */}
-      <AITutorDrawer
-        open={tutorOpen}
-        onClose={() => setTutorOpen(false)}
-        grade={grade}
-        context={tutorContext}
-        prefillQuestion={tutorPrefill}
-        onConsumePrefill={() => setTutorPrefill(null)}
-      />
+      <Suspense fallback={null}>
+        {tutorOpen && (
+          <AITutorDrawer
+            open={tutorOpen}
+            onClose={() => setTutorOpen(false)}
+            grade={grade}
+            context={tutorContext}
+            prefillQuestion={tutorPrefill}
+            onConsumePrefill={() => setTutorPrefill(null)}
+          />
+        )}
 
-      {/* Settings Modal (Grade 3 / Grade 6 Switcher & Device Mode) */}
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        grade={grade}
-        onChangeGrade={handleChangeGrade}
-        deviceMode={deviceMode}
-        onChangeDeviceMode={setDeviceMode}
-        onResetProgress={handleResetProgress}
-      />
+        {settingsOpen && (
+          <SettingsModal
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            grade={grade}
+            onChangeGrade={handleChangeGrade}
+            deviceMode={deviceMode}
+            onChangeDeviceMode={setDeviceMode}
+            onResetProgress={handleResetProgress}
+          />
+        )}
 
-      {/* Interactive Multi-color Whiteboard */}
-      <WhiteboardModal
-        open={whiteboardOpen}
-        onClose={() => setWhiteboardOpen(false)}
-        titleHint={tutorContext.title}
-      />
+        {whiteboardOpen && (
+          <WhiteboardModal
+            open={whiteboardOpen}
+            onClose={() => setWhiteboardOpen(false)}
+            titleHint={tutorContext.title}
+          />
+        )}
+      </Suspense>
 
-      {/* Bottom Bar for Developers (الشريط اللي جوة) */}
-      <div className="border-t border-sky-500/20 bg-[#060f1c] py-2 px-4 text-center text-xs text-slate-300 no-print pb-16 md:pb-2">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-center gap-2">
-          <span className="text-slate-400">إعداد المطورين:</span>
-          <span className="font-extrabold text-white">باقر احمد · مصطفى عبد موسى · حسن محمد</span>
-          <span className="hidden sm:inline text-sky-500">|</span>
-          <span className="text-slate-400">بإشراف:</span>
-          <span className="font-extrabold text-amber-400">الأستاذ أحمد إبراهيم</span>
+      {/* Clean Airy Footer */}
+      <footer className="border-t border-slate-900/6 bg-white/70 py-2.5 px-4 text-center text-[11px] text-slate-500 no-print pb-24 md:pb-3 backdrop-blur-sm">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+          <span>إعداد المطورين:</span>
+          <span className="font-bold text-slate-800">باقر احمد · مصطفى عبد موسى · حسن محمد</span>
+          <span className="hidden sm:inline text-slate-300" aria-hidden="true">·</span>
+          <span>بإشراف:</span>
+          <span className="font-bold text-[#1d4ed8]">الأستاذ أحمد إبراهيم</span>
         </div>
-      </div>
+      </footer>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Crisp Floating Frosted Mobile Bottom Navigation Dock */}
       <nav
-        className={`fixed right-0 bottom-0 left-0 z-40 border-t border-sky-500/20 bg-[#081526] px-1 py-1.5 shadow-[0_-6px_20px_rgba(0,0,0,0.45)] no-print ${
+        aria-label="التنقل السفلي"
+        className={`fixed right-2 bottom-2 left-2 z-40 rounded-2xl border border-slate-900/10 bg-white/94 backdrop-blur-2xl backdrop-saturate-150 p-1 shadow-[0_12px_34px_-10px_rgba(15,23,42,0.22),0_1px_2px_rgba(15,23,42,0.05)] no-print ${
           isMobile ? 'flex' : 'flex md:hidden'
         }`}
       >
@@ -414,12 +472,16 @@ export default function App() {
             return (
               <button
                 key={item.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex min-w-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-bold transition ${
-                  active ? 'bg-sky-500/20 text-sky-300' : 'text-slate-400'
+                className={`relative flex min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-bold transition ${
+                  active
+                    ? 'bg-[#2563eb] text-white shadow-[0_4px_12px_-3px_rgba(37,99,235,0.5)]'
+                    : 'text-slate-500 hover:bg-[#eff6ff] hover:text-[#1d4ed8]'
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className={`h-4 w-4 ${active ? 'text-[#fde68a]' : 'text-slate-400'}`} />
                 <span className="whitespace-nowrap">{item.label}</span>
               </button>
             );

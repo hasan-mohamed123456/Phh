@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Eye } from 'lucide-react';
+import { Eye, EyeOff, ZoomIn, ZoomOut } from 'lucide-react';
 import { DeviceMode } from './VirtualLabView';
 
 type DiagramId =
@@ -23,28 +23,32 @@ const DIAGRAMS: { id: DiagramId; title: string; chapter: string; page: string; c
 
 export const DiagramsView: React.FC<{ deviceMode: DeviceMode }> = ({ deviceMode }) => {
   const [selected, setSelected] = useState<DiagramId>('electric_field');
+  const [zoom, setZoom] = useState(1);
+  const [hideCaption, setHideCaption] = useState(false);
   const active = DIAGRAMS.find((d) => d.id === selected) || DIAGRAMS[0];
   const isSmart = deviceMode === 'smartboard';
 
   return (
     <div className="flex flex-col gap-5 animate-lab-enter">
-      <div className="rounded-2xl border border-sky-500/20 bg-[#0c1b30] p-4">
-        <h1 className={`${isSmart ? 'text-2xl' : 'text-xl'} flex items-center gap-2 font-extrabold text-white`}>
-          <Eye className="h-6 w-6 text-sky-400" />
+      <div className="lab-panel rounded-2xl p-4">
+        <h1 className={`${isSmart ? 'text-2xl' : 'text-xl'} flex items-center gap-2 font-extrabold text-[#0f172a]`}>
+          <Eye className="h-6 w-6 text-amber-700" />
           الرسومات والمخططات العلمية التفاعلية
         </h1>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-slate-500">
           رسومات متجهة واضحة للطباعة والعرض على الشاشات الذكية والهواتف
         </p>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex gap-2 overflow-x-auto pb-1 touch-pan-x">
         {DIAGRAMS.map((d) => (
           <button
             key={d.id}
             onClick={() => setSelected(d.id)}
             className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold whitespace-nowrap transition ${
-              selected === d.id ? 'bg-sky-500 text-slate-950' : 'bg-[#0c1b30] text-slate-300 hover:text-white'
+              selected === d.id
+                ? 'bg-[#facc15] text-[#0f172a] shadow-sm'
+                : 'lab-card text-slate-700 hover:text-[#0f172a]'
             }`}
           >
             {d.title}
@@ -52,13 +56,59 @@ export const DiagramsView: React.FC<{ deviceMode: DeviceMode }> = ({ deviceMode 
         ))}
       </div>
 
-      <section className="rounded-2xl border border-sky-500/20 bg-[#0c1b30] p-5">
+      <section className="lab-panel rounded-2xl p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-extrabold text-white">{active.title}</h2>
-          <span className="text-xs font-bold text-sky-400">{active.chapter} · {active.page}</span>
+          <div>
+            <h2 className="text-lg font-extrabold text-[#0f172a]">{active.title}</h2>
+            <span className="text-xs font-bold text-amber-700">{active.chapter} · {active.page}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-[#f4f7fb] p-0.5">
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.max(0.75, +(z - 0.15).toFixed(2)))}
+                className="rounded-lg p-1.5 text-slate-700 hover:bg-white hover:text-[#2563eb]"
+                title="تصغير المخطط"
+              >
+                <ZoomOut className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoom(1)}
+                className="font-mono-num px-1.5 text-[11px] font-bold text-[#0f172a]"
+                title="إعادة الحجم الطبيعي"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.min(1.6, +(z + 0.15).toFixed(2)))}
+                className="rounded-lg p-1.5 text-slate-700 hover:bg-white hover:text-[#2563eb]"
+                title="تكبير المخطط"
+              >
+                <ZoomIn className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setHideCaption((v) => !v)}
+              className={`flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition whitespace-nowrap ${
+                hideCaption
+                  ? 'border-amber-400 bg-amber-50 text-amber-900'
+                  : 'border-slate-200 bg-[#f4f7fb] text-slate-700 hover:bg-blue-50 hover:text-[#1d4ed8]'
+              }`}
+            >
+              {hideCaption ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              {hideCaption ? 'إظهار الشرح' : 'اختبر نفسك'}
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center justify-center rounded-2xl border border-sky-500/15 bg-[#071120] p-4">
+        <div className="overflow-auto rounded-2xl border border-slate-200 bg-[#f4f7fb] p-4 shadow-inner">
+          <div
+            className="mx-auto flex items-center justify-center transition-transform duration-200 origin-center"
+            style={{ transform: `scale(${zoom})`, transformOrigin: 'center top' }}
+          >
           {selected === 'electric_field' && (
             <svg viewBox="0 0 600 260" className="w-full max-w-2xl">
               {[ -80, -40, 0, 40, 80 ].map((dy, i) => (
@@ -164,11 +214,25 @@ export const DiagramsView: React.FC<{ deviceMode: DeviceMode }> = ({ deviceMode 
               ))}
             </svg>
           )}
+          </div>
         </div>
 
-        <p className="mt-4 rounded-xl bg-[#071120] p-3.5 text-sm leading-relaxed text-slate-300">
-          {active.caption}
-        </p>
+        {hideCaption ? (
+          <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 p-3.5 text-xs font-semibold text-amber-900">
+            <span>حاول تذكّر وظيفة هذا المخطط ومكوناته قبل كشف الشرح!</span>
+            <button
+              type="button"
+              onClick={() => setHideCaption(false)}
+              className="shrink-0 rounded-lg bg-[#2563eb] px-2.5 py-1 text-[11px] font-bold text-white"
+            >
+              اكشف الإجابة
+            </button>
+          </div>
+        ) : (
+          <p className="mt-4 rounded-xl bg-[#f4f7fb] p-3.5 text-sm leading-relaxed text-slate-700">
+            {active.caption}
+          </p>
+        )}
       </section>
     </div>
   );

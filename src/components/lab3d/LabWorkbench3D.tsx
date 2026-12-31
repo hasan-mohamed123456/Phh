@@ -4,13 +4,54 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SimulationMode } from '../../data/experiments';
 import {
+  createBrushedMetalTexture,
   createCapacitorLabelTexture,
+  createChargeBadgeTexture,
   createContactShadowTexture,
   createDigitalScreenCanvas,
   createLabMatTexture,
   createLabelPlateTexture,
+  createOakWoodTexture,
+  createStudioFloorTexture,
   drawDigitalScreen,
 } from './labTextures';
+import {
+  EXTRA_INSTRUMENT_LIST,
+  ExtraLabItem,
+  buildExtraInstrumentMesh,
+  buildRealisticBulbUnit,
+  buildRealisticChargingRod,
+  buildRealisticKnifeSwitch,
+  createBeakerGeometry,
+  createBellJarGeometry,
+  createBeveledChassisGeometry,
+  createCompassRoseTexture,
+  createFilamentCoilGeometry,
+  createPearBulbGeometry,
+  createSolarCellTexture,
+  createTurnedHandleGeometry,
+} from './realisticModels';
+import {
+  calculateAcImpedance,
+  calculateCoulombForce,
+  calculateFaradayInduction,
+  calculatePhotoelectricRealtime,
+  calculateTransformerRealtime,
+  simulateOhmsLawCircuit,
+} from '../../engine/physicsEngine';
+
+export interface ExtraLabWire {
+  id: string;
+  fromId: string;
+  toId: string;
+  color: string;
+}
+
+const RAIL_POST_POSITIONS: Record<string, { x: number; y: number; z: number; color: number }> = {
+  __exp_pos: { x: -1.45, y: 0.24, z: 2.55, color: 0xef4444 },
+  __exp_neg: { x: 0, y: 0.24, z: 2.55, color: 0x2563eb },
+  __exp_gnd: { x: 1.45, y: 0.24, z: 2.55, color: 0x10b981 },
+};
 
 export interface LabSimState {
   // RC Capacitor (visual reference)
@@ -95,9 +136,21 @@ interface LabWorkbench3DProps {
   experimentId?: string;
   simState: LabSimState;
   cameraResetSignal: number;
+  cameraView?: 'overhead' | 'top' | 'angle';
   zoomSignal: { delta: number; seq: number };
   dragEnabled: boolean;
   isSmartBoard?: boolean;
+  onDirectStateChange?: (patch: Partial<LabSimState>) => void;
+  extraItems?: ExtraLabItem[];
+  selectedExtraId?: string | null;
+  extraWires?: ExtraLabWire[];
+  wireMode?: boolean;
+  wireStartId?: string | null;
+  onSelectExtra?: (id: string | null) => void;
+  onUpdateExtra?: (id: string, patch: Partial<ExtraLabItem>) => void;
+  onWireAnchorClick?: (anchorId: string) => void;
+  onRemoveWire?: (wireId: string) => void;
+  onInspectApparatus?: (tag: string | null) => void;
 }
 
 function createCurvedWire(
@@ -116,22 +169,29 @@ function createCurvedWire(
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = true;
+  mesh.userData.isWire = true;
   return mesh;
 }
 
 function addBananaJack(parent: THREE.Object3D, x: number, y: number, z: number, color: number) {
   const grp = new THREE.Group();
   const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.085, 0.095, 0.08, 16),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.15 })
+    new THREE.CylinderGeometry(0.082, 0.095, 0.085, 18),
+    new THREE.MeshPhysicalMaterial({ color, roughness: 0.24, metalness: 0.2, clearcoat: 0.65 })
   );
   base.rotation.x = Math.PI / 2;
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.06, 0.015, 8, 16),
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.2 })
+    new THREE.TorusGeometry(0.058, 0.015, 8, 18),
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.94, roughness: 0.16 })
   );
-  ring.position.z = 0.04;
-  grp.add(base, ring);
+  ring.position.z = 0.044;
+  const pin = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.024, 0.024, 0.032, 12),
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.96, roughness: 0.14 })
+  );
+  pin.rotation.x = Math.PI / 2;
+  pin.position.z = 0.046;
+  grp.add(base, ring, pin);
   grp.position.set(x, y, z);
   parent.add(grp);
 }
@@ -145,21 +205,60 @@ function buildBoxUnit(
 ): THREE.Group {
   const g = new THREE.Group();
   const body = new THREE.Mesh(
-    new THREE.BoxGeometry(w, h, d),
-    new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.48, metalness: 0.35 })
+    createBeveledChassisGeometry(w, h, d, 0.045),
+    new THREE.MeshPhysicalMaterial({
+      color: bodyColor,
+      roughness: 0.26,
+      metalness: 0.48,
+      clearcoat: 0.68,
+      clearcoatRoughness: 0.14,
+    })
   );
-  body.position.y = h / 2;
   body.castShadow = true;
   body.receiveShadow = true;
   g.add(body);
 
-  // Subtle top bezel
+  // Machined metallic top bezel trim
   const trim = new THREE.Mesh(
-    new THREE.BoxGeometry(w * 0.96, 0.04, d * 0.96),
-    new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.32, metalness: 0.65 })
+    createBeveledChassisGeometry(w * 0.92, 0.042, d * 0.92, 0.012),
+    new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.22, metalness: 0.82 })
   );
-  trim.position.y = h + 0.015;
+  trim.position.y = h - 0.004;
   g.add(trim);
+
+  // Sleek front golden anodized accent trim line
+  const frontAccent = new THREE.Mesh(
+    new THREE.BoxGeometry(w * 0.86, 0.024, 0.016),
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.38, roughness: 0.24, metalness: 0.72 })
+  );
+  frontAccent.position.set(0, h * 0.22, d / 2 + 0.004);
+  g.add(frontAccent);
+
+  // Chrome corner hex fasteners on front panel
+  const boltGeo = new THREE.CylinderGeometry(0.026, 0.026, 0.03, 6);
+  const boltMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.92, roughness: 0.18 });
+  [
+    [-w / 2 + 0.1, h - 0.1],
+    [w / 2 - 0.1, h - 0.1],
+    [-w / 2 + 0.1, 0.14],
+    [w / 2 - 0.1, 0.14],
+  ].forEach(([bx, by]) => {
+    const bolt = new THREE.Mesh(boltGeo, boltMat);
+    bolt.rotation.x = Math.PI / 2;
+    bolt.position.set(bx, by, d / 2 + 0.006);
+    g.add(bolt);
+  });
+
+  // Side cooling ventilation louvers
+  const finMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.65, metalness: 0.3 });
+  for (let i = 0; i < 3; i++) {
+    const fy = h * (0.34 + i * 0.16);
+    [-w / 2 - 0.004, w / 2 + 0.004].forEach((fx) => {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.032, d * 0.56), finMat);
+      fin.position.set(fx, fy, 0);
+      g.add(fin);
+    });
+  }
 
   // Rubber feet so unit sits grounded
   const footGeo = new THREE.CylinderGeometry(0.09, 0.11, 0.06, 12);
@@ -178,29 +277,90 @@ function buildBoxUnit(
   return g;
 }
 
+function buildPocketCompass(radius = 0.52): { group: THREE.Group; needle: THREE.Group } {
+  const group = new THREE.Group();
+  const housing = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius * 1.05, 0.14, 32),
+    new THREE.MeshStandardMaterial({ color: 0xd4a020, metalness: 0.92, roughness: 0.2 })
+  );
+  housing.position.y = 0.07;
+  housing.castShadow = true;
+
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(radius * 0.94, 0.038, 12, 36),
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.94, roughness: 0.18 })
+  );
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.145;
+
+  const dial = new THREE.Mesh(
+    new THREE.CircleGeometry(radius * 0.9, 32),
+    new THREE.MeshBasicMaterial({ map: createCompassRoseTexture() })
+  );
+  dial.rotation.x = -Math.PI / 2;
+  dial.position.y = 0.146;
+
+  const needle = new THREE.Group();
+  needle.position.y = 0.175;
+  const nTip = new THREE.Mesh(
+    new THREE.ConeGeometry(radius * 0.15, radius * 0.68, 4),
+    new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.22, clearcoat: 0.7 })
+  );
+  nTip.rotation.z = -Math.PI / 2;
+  nTip.scale.set(0.45, 1, 1);
+  nTip.position.x = radius * 0.34;
+  const sTip = new THREE.Mesh(
+    new THREE.ConeGeometry(radius * 0.15, radius * 0.68, 4),
+    new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, roughness: 0.24, clearcoat: 0.6 })
+  );
+  sTip.rotation.z = Math.PI / 2;
+  sTip.scale.set(0.45, 1, 1);
+  sTip.position.x = -radius * 0.34;
+  const cap = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.11, radius * 0.11, 0.045, 16),
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.95, roughness: 0.15 })
+  );
+  needle.add(nTip, sTip, cap);
+
+  const glassCover = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.92, radius * 0.92, 0.025, 32),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.05,
+      clearcoat: 1.0,
+      depthWrite: false,
+    })
+  );
+  glassCover.position.y = 0.21;
+
+  group.add(housing, rim, dial, needle, glassCover);
+  return { group, needle };
+}
+
 function createFloatingLabelSprite(
   text: string,
   options?: { bg?: string; border?: string; fg?: string; scale?: number }
 ): THREE.Sprite {
-  const bg = options?.bg ?? 'rgba(7, 17, 32, 0.88)';
-  const border = options?.border ?? 'rgba(56, 189, 248, 0.72)';
+  const bg = options?.bg ?? 'rgba(6, 15, 29, 0.88)';
+  const border = options?.border ?? 'rgba(56, 189, 248, 0.56)';
   const fg = options?.fg ?? '#f8fafc';
   const scaleFactor = options?.scale ?? 1;
 
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
-  const fontSize = 36;
+  const fontSize = 31;
   ctx.font = `bold ${fontSize}px "Cairo", "Tajawal", system-ui, -apple-system, sans-serif`;
   const metrics = ctx.measureText(text);
-  const padX = 28;
-  const padY = 16;
-  const w = Math.max(140, Math.ceil(metrics.width + padX * 2));
+  const padX = 24;
+  const padY = 12;
+  const w = Math.max(128, Math.ceil(metrics.width + padX * 2));
   const h = fontSize + padY * 2;
   canvas.width = w;
   canvas.height = h;
 
-  // Draw rounded pill badge
-  const r = h / 2;
+  const r = 18;
   ctx.beginPath();
   ctx.moveTo(r, 3);
   ctx.lineTo(w - r, 3);
@@ -212,7 +372,7 @@ function createFloatingLabelSprite(
   ctx.closePath();
   ctx.fillStyle = bg;
   ctx.fill();
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 2.5;
   ctx.strokeStyle = border;
   ctx.stroke();
 
@@ -221,7 +381,7 @@ function createFloatingLabelSprite(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.direction = 'rtl';
-  ctx.fillText(text, w / 2, h / 2 + 2);
+  ctx.fillText(text, w / 2, h / 2 + 1);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -234,7 +394,7 @@ function createFloatingLabelSprite(
     depthWrite: false,
   });
   const sprite = new THREE.Sprite(mat);
-  const worldH = 0.42 * scaleFactor;
+  const worldH = 0.34 * scaleFactor;
   const worldW = worldH * (w / h);
   sprite.scale.set(worldW, worldH, 1);
   sprite.renderOrder = 20;
@@ -316,15 +476,39 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
   experimentId = '',
   simState,
   cameraResetSignal,
+  cameraView = 'overhead',
   zoomSignal,
   dragEnabled,
   isSmartBoard = false,
+  onDirectStateChange,
+  extraItems = [],
+  selectedExtraId = null,
+  extraWires = [],
+  wireMode = false,
+  wireStartId = null,
+  onSelectExtra,
+  onUpdateExtra,
+  onWireAnchorClick,
+  onRemoveWire,
+  onInspectApparatus,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const simStateRef = useRef<LabSimState>(simState);
   const simModeRef = useRef<SimulationMode>(simMode);
   const experimentIdRef = useRef<string>(experimentId);
   const dragEnabledRef = useRef<boolean>(dragEnabled);
+  const onDirectStateChangeRef = useRef(onDirectStateChange);
+  const extraItemsRef = useRef<ExtraLabItem[]>(extraItems);
+  const selectedExtraIdRef = useRef<string | null>(selectedExtraId);
+  const extraWiresRef = useRef<ExtraLabWire[]>(extraWires);
+  const wireModeRef = useRef<boolean>(wireMode);
+  const wireStartIdRef = useRef<string | null>(wireStartId);
+  const onSelectExtraRef = useRef(onSelectExtra);
+  const onUpdateExtraRef = useRef(onUpdateExtra);
+  const onWireAnchorClickRef = useRef(onWireAnchorClick);
+  const onRemoveWireRef = useRef(onRemoveWire);
+  const onInspectApparatusRef = useRef(onInspectApparatus);
+  const rebuildExtrasRef = useRef<(() => void) | null>(null);
   const [webglError, setWebglError] = useState(false);
 
   useEffect(() => {
@@ -343,18 +527,49 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
     dragEnabledRef.current = dragEnabled;
   }, [dragEnabled]);
 
+  useEffect(() => {
+    onDirectStateChangeRef.current = onDirectStateChange;
+  }, [onDirectStateChange]);
+
+  useEffect(() => {
+    extraItemsRef.current = extraItems;
+    selectedExtraIdRef.current = selectedExtraId;
+    extraWiresRef.current = extraWires;
+    wireModeRef.current = wireMode;
+    wireStartIdRef.current = wireStartId;
+    rebuildExtrasRef.current?.();
+  }, [extraItems, selectedExtraId, extraWires, wireMode, wireStartId]);
+
+  useEffect(() => {
+    onSelectExtraRef.current = onSelectExtra;
+    onUpdateExtraRef.current = onUpdateExtra;
+    onWireAnchorClickRef.current = onWireAnchorClick;
+    onRemoveWireRef.current = onRemoveWire;
+    onInspectApparatusRef.current = onInspectApparatus;
+  }, [onSelectExtra, onUpdateExtra, onWireAnchorClick, onRemoveWire, onInspectApparatus]);
+
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const rebuildSceneRef = useRef<((mode: SimulationMode, expId?: string) => void) | null>(null);
 
-  // Trigger camera reset smoothly
+  // Apply overhead top-down / pure top / angled 3D view & reset smoothly
   useEffect(() => {
     if (cameraRef.current && controlsRef.current) {
-      cameraRef.current.position.set(0, 5.2, 8.8);
-      controlsRef.current.target.set(0, 0.45, 0);
+      const aspect = cameraRef.current.aspect || 1.4;
+      const scale = aspect < 1.35 ? Math.min(1.58, 1.35 / Math.max(0.65, aspect)) : 1;
+      if (cameraView === 'top') {
+        cameraRef.current.position.set(0, 12.2 * scale, 0.04);
+        controlsRef.current.target.set(0, 0.0, 0);
+      } else if (cameraView === 'angle') {
+        cameraRef.current.position.set(0, 5.2 * scale, 8.8 * scale);
+        controlsRef.current.target.set(0, 0.45, 0);
+      } else {
+        cameraRef.current.position.set(0, 10.2 * scale, 2.75 * scale);
+        controlsRef.current.target.set(0, 0.15, 0);
+      }
       controlsRef.current.update();
     }
-  }, [cameraResetSignal]);
+  }, [cameraResetSignal, cameraView]);
 
   // Zoom button actions
   useEffect(() => {
@@ -422,40 +637,39 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
     renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x071120);
-    scene.fog = new THREE.FogExp2(0x071120, 0.032);
+    scene.background = new THREE.Color(0xeef3f9);
+    scene.fog = new THREE.FogExp2(0xeef3f9, 0.015);
 
     // Studio environment reflection via PMREM RoomEnvironment
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
 
-    const camera = new THREE.PerspectiveCamera(
-      42,
-      Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight),
-      0.1,
-      100
-    );
-    camera.position.set(0, 5.2, 8.8);
+    const initW = Math.max(1, container.clientWidth);
+    const initH = Math.max(1, container.clientHeight);
+    const initAspect = initW / initH;
+    const initScale = initAspect < 1.35 ? Math.min(1.58, 1.35 / Math.max(0.65, initAspect)) : 1;
+    const camera = new THREE.PerspectiveCamera(40, initAspect, 0.1, 100);
+    camera.position.set(0, 10.2 * initScale, 2.75 * initScale);
     cameraRef.current = camera;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.06;
     controls.maxPolarAngle = Math.PI / 2.08;
-    controls.minPolarAngle = 0.18;
+    controls.minPolarAngle = 0.03;
     controls.minDistance = 3.8;
-    controls.maxDistance = 16;
-    controls.target.set(0, 0.45, 0);
+    controls.maxDistance = 20;
+    controls.target.set(0, 0.15, 0);
     controls.update();
     controlsRef.current = controls;
 
-    // 3-Point Warm/Cool Studio Lab Lighting
-    const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.72);
+    // Bright Sunlit Daylight Studio 3-Point Lighting
+    const hemiLight = new THREE.HemisphereLight(0xfffdf5, 0xd6c18f, 1.2);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.85);
-    keyLight.position.set(6.5, 11, 7.5);
+    const keyLight = new THREE.DirectionalLight(0xfffef9, 1.85);
+    keyLight.position.set(5.5, 13.5, 6.2);
     if (!isSoftwareGl) {
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.width = 2048;
@@ -469,20 +683,44 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
     }
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.9);
-    rimLight.position.set(-7, 6, -6);
+    const rimLight = new THREE.DirectionalLight(0xfef3c7, 0.72);
+    rimLight.position.set(-7.5, 7.2, -6.2);
     scene.add(rimLight);
+    const fillLight = new THREE.DirectionalLight(0xffffff, 0.58);
+    fillLight.position.set(0, 6.4, 8.2);
+    scene.add(fillLight);
 
-    // Permanent Lab Workbench Table & Blue Gridded Cutting Mat (from reference photo!)
+    // Permanent Honey-Oak Lab Workbench Table & Sunlit Yellow Drafting Mat
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
     const tableGroup = new THREE.Group();
+    const oakTex = createOakWoodTexture();
+    oakTex.anisotropy = maxAniso;
     const tableSlab = new THREE.Mesh(
       new THREE.BoxGeometry(11.4, 0.42, 6.8),
-      new THREE.MeshStandardMaterial({ color: 0x111e33, roughness: 0.62, metalness: 0.28 })
+      new THREE.MeshStandardMaterial({ map: oakTex, roughness: 0.54, metalness: 0.04 })
     );
     tableSlab.position.y = -0.22;
     tableSlab.receiveShadow = true;
+    tableSlab.castShadow = true;
     tableGroup.add(tableSlab);
+
+    const subChassis = new THREE.Mesh(
+      new THREE.BoxGeometry(10.8, 0.12, 6.2),
+      new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.55, metalness: 0.62 })
+    );
+    subChassis.position.y = -0.49;
+    tableGroup.add(subChassis);
+
+    const bevelTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(11.18, 0.04, 6.58),
+      new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        roughness: 0.32,
+        metalness: 0.22,
+      })
+    );
+    bevelTrim.position.y = -0.435;
+    tableGroup.add(bevelTrim);
 
     const matTex = createLabMatTexture();
     matTex.anisotropy = maxAniso;
@@ -490,8 +728,8 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       new THREE.PlaneGeometry(10.6, 6.0),
       new THREE.MeshStandardMaterial({
         map: matTex,
-        roughness: 0.56,
-        metalness: 0.06,
+        roughness: 0.78,
+        metalness: 0.02,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1,
@@ -502,35 +740,65 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
     matPlane.receiveShadow = true;
     tableGroup.add(matPlane);
 
-    // Subtle metallic trim rail
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.28 });
-    const frontRail = new THREE.Mesh(new THREE.BoxGeometry(11.48, 0.08, 0.08), railMat);
-    frontRail.position.set(0, -0.02, 3.4);
+    // Brushed charcoal-steel perimeter rails (all 4 sides + corner brass hex plates)
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.72, roughness: 0.32 });
+    const frontRail = new THREE.Mesh(new THREE.BoxGeometry(11.54, 0.1, 0.11), railMat);
+    frontRail.position.set(0, -0.012, 3.4);
     const backRail = frontRail.clone();
     backRail.position.z = -3.4;
-    tableGroup.add(frontRail, backRail);
+    const leftRail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 6.91), railMat);
+    leftRail.position.set(-5.72, -0.012, 0);
+    const rightRail = leftRail.clone();
+    rightRail.position.x = 5.72;
+    tableGroup.add(frontRail, backRail, leftRail, rightRail);
 
-    // Ambient dark floor
+    const cornerPlateMat = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.7, roughness: 0.28 });
+    const brassBoltMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.86, roughness: 0.2 });
+    [
+      [-5.65, 0.036, -3.33],
+      [5.65, 0.036, -3.33],
+      [-5.65, 0.036, 3.33],
+      [5.65, 0.036, 3.33],
+    ].forEach(([cx, cy, cz]) => {
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.026, 0.3), cornerPlateMat);
+      plate.position.set(cx, cy, cz);
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.024, 6), brassBoltMat);
+      bolt.position.set(cx, cy + 0.022, cz);
+      tableGroup.add(plate, bolt);
+    });
+
+    // Bright sunlit studio floor catching crisp natural shadows
+    const studioFloorTex = createStudioFloorTexture();
+    studioFloorTex.anisotropy = maxAniso;
     const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(60, 60),
-      new THREE.MeshStandardMaterial({ color: 0x050b16, roughness: 0.92 })
+      new THREE.PlaneGeometry(72, 72),
+      new THREE.MeshStandardMaterial({ map: studioFloorTex, roughness: 0.94, metalness: 0.0 })
     );
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -1.6;
+    floor.position.y = -1.75;
+    floor.receiveShadow = true;
     scene.add(floor);
 
-    // Table legs
-    const legGeo = new THREE.CylinderGeometry(0.14, 0.12, 1.4, 16);
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.35 });
+    // Table pedestal legs with brass collars and matte feet
+    const collarGeo = new THREE.CylinderGeometry(0.19, 0.17, 0.12, 20);
+    const collarMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.82, roughness: 0.26 });
+    const legGeo = new THREE.CylinderGeometry(0.14, 0.125, 1.36, 20);
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.68, roughness: 0.38 });
+    const footGeo = new THREE.CylinderGeometry(0.22, 0.25, 0.09, 20);
+    const footMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.86 });
     [
-      [-5.1, -2.8],
-      [5.1, -2.8],
-      [-5.1, 2.8],
-      [5.1, 2.8],
+      [-5.05, -2.75],
+      [5.05, -2.75],
+      [-5.05, 2.75],
+      [5.05, 2.75],
     ].forEach(([lx, lz]) => {
+      const collar = new THREE.Mesh(collarGeo, collarMat);
+      collar.position.set(lx, -0.56, lz);
       const leg = new THREE.Mesh(legGeo, legMat);
-      leg.position.set(lx, -1.0, lz);
-      tableGroup.add(leg);
+      leg.position.set(lx, -1.04, lz);
+      const foot = new THREE.Mesh(footGeo, footMat);
+      foot.position.set(lx, -1.72, lz);
+      tableGroup.add(collar, leg, foot);
     });
     scene.add(tableGroup);
 
@@ -540,8 +808,21 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
     const appGroup = new THREE.Group();
     scene.add(appGroup);
 
+    // Persistent user-spawned free instruments, custom live wires, and experiment rail terminals
+    const extraGroup = new THREE.Group();
+    const extraWireGroup = new THREE.Group();
+    const extraRailGroup = new THREE.Group();
+    scene.add(extraGroup);
+    scene.add(extraWireGroup);
+    scene.add(extraRailGroup);
+    let extraRoots: THREE.Group[] = [];
+    let extraWireMeshes: THREE.Mesh[] = [];
+    let extraRailMeshes: THREE.Object3D[] = [];
+    let extraWirePulses: { mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3; phase: number }[] = [];
+
     // References to live-animated objects inside the active apparatus
     let draggableObjects: THREE.Object3D[] = [];
+    let interactiveHandles: THREE.Object3D[] = [];
     const screens: {
       ctx: CanvasRenderingContext2D;
       texture: THREE.CanvasTexture;
@@ -567,7 +848,14 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       switchLever?: THREE.Object3D;
       ohmSwitchLever?: THREE.Object3D;
       oerstedSwitchLever?: THREE.Object3D;
-      chargeDots?: { mesh: THREE.Mesh; type: 'e' | 'p'; basePos: THREE.Vector3 }[];
+      chargeDots?: {
+        mesh: THREE.Sprite;
+        dot: THREE.Mesh;
+        type: 'e' | 'p';
+        restDir: THREE.Vector3;
+        poleLeftDir: THREE.Vector3;
+        poleRightDir: THREE.Vector3;
+      }[];
       electronFlow?: {
         mesh: THREE.Mesh;
         curve: THREE.CatmullRomCurve3;
@@ -609,6 +897,25 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       leafLeft?: THREE.Object3D;
       leafRight?: THREE.Object3D;
       rodObj?: THREE.Object3D;
+      rodMat?: THREE.MeshPhysicalMaterial;
+      rodChargeRingMat?: THREE.MeshStandardMaterial;
+      rodClothMat?: THREE.MeshStandardMaterial;
+      switchHandleMat?: THREE.MeshStandardMaterial;
+      switchLedMat?: THREE.MeshStandardMaterial;
+      oerstedHandleMat?: THREE.MeshStandardMaterial;
+      oerstedLedMat?: THREE.MeshStandardMaterial;
+      bulbGlass1?: THREE.MeshPhysicalMaterial;
+      bulbGlass2?: THREE.MeshPhysicalMaterial;
+      bulbHalo1?: THREE.Sprite;
+      bulbHaloMat1?: THREE.SpriteMaterial;
+      bulbPool1?: THREE.Mesh;
+      bulbPoolMat1?: THREE.MeshBasicMaterial;
+      bulbRingMat1?: THREE.MeshBasicMaterial;
+      bulbHalo2?: THREE.Sprite;
+      bulbHaloMat2?: THREE.SpriteMaterial;
+      bulbPool2?: THREE.Mesh;
+      bulbPoolMat2?: THREE.MeshBasicMaterial;
+      bulbRingMat2?: THREE.MeshBasicMaterial;
       sphereObj?: THREE.Object3D;
       groundWire?: THREE.Object3D;
       q1Obj?: THREE.Object3D;
@@ -690,22 +997,21 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       return disc;
     };
 
-    const disposeGroup = (group: THREE.Group) => {
-      screens.forEach((s) => s.texture.dispose());
-      screens.length = 0;
-      dynamicRefs.oscCanvas?.texture.dispose();
-      dynamicRefs.opticsCanvas?.texture.dispose();
-      dynamicRefs.spectraCanvas?.texture.dispose();
-      dynamicRefs.capLabelTex?.dispose();
-
+    const disposeGroupMeshes = (group: THREE.Group) => {
       group.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const m = obj as THREE.Mesh;
           m.geometry?.dispose();
           if (Array.isArray(m.material)) {
-            m.material.forEach((mat) => mat.dispose());
-          } else {
-            m.material?.dispose();
+            m.material.forEach((mat) => {
+              const std = mat as THREE.MeshStandardMaterial;
+              std.map?.dispose();
+              mat.dispose();
+            });
+          } else if (m.material) {
+            const std = m.material as THREE.MeshStandardMaterial;
+            std.map?.dispose();
+            m.material.dispose();
           }
         } else if ((obj as THREE.Sprite).isSprite) {
           const sp = obj as THREE.Sprite;
@@ -714,7 +1020,19 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         }
       });
       group.clear();
+    };
+
+    const disposeGroup = (group: THREE.Group) => {
+      screens.forEach((s) => s.texture.dispose());
+      screens.length = 0;
+      dynamicRefs.oscCanvas?.texture.dispose();
+      dynamicRefs.opticsCanvas?.texture.dispose();
+      dynamicRefs.spectraCanvas?.texture.dispose();
+      dynamicRefs.capLabelTex?.dispose();
+
+      disposeGroupMeshes(group);
       draggableObjects = [];
+      interactiveHandles = [];
       Object.keys(dynamicRefs).forEach((k) => {
         delete dynamicRefs[k as keyof typeof dynamicRefs];
       });
@@ -872,15 +1190,28 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         );
         blade.position.y = 0.28;
         const handle = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.11, 0.11, 0.28, 16),
-          new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 })
+          createTurnedHandleGeometry(0.38, 0.098),
+          new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.28, metalness: 0.12 })
         );
         handle.rotation.z = Math.PI / 2;
         handle.position.y = 0.62;
-        leverPivot.add(blade, handle);
+        const grabRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.125, 0.016, 10, 20),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })
+        );
+        grabRing.rotation.y = Math.PI / 2;
+        grabRing.position.y = 0.62;
+        const swHit = new THREE.Mesh(
+          new THREE.BoxGeometry(1.75, 1.05, 1.05),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        swHit.position.y = 0.45;
+        swHit.userData.interactiveType = 'rc_switch';
+        leverPivot.add(blade, handle, grabRing, swHit);
+        interactiveHandles.push(swHit);
         swBase.add(leverPivot);
         dynamicRefs.switchLever = leverPivot;
-        addToolLabel(swBase, 'مفتاح ثلاثي', 0, 1.48, 0, { scale: 0.9 });
+        addToolLabel(swBase, 'مفتاح ثلاثي (اسحب)', 0, 1.48, 0, { scale: 0.9 });
         appGroup.add(swBase);
         draggableObjects.push(swBase);
 
@@ -920,6 +1251,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         const vent2 = vent1.clone();
         vent2.rotation.y = Math.PI / 2;
         capGrp.add(vent1, vent2);
+        capGrp.userData.inspectTag = 'capacitor';
         addToolLabel(capGrp, 'متسعة كهربائية', 0, 2.15, 0);
         appGroup.add(capGrp);
         draggableObjects.push(capGrp);
@@ -968,90 +1300,232 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       // 2. ELECTROSTATICS CHARGING (Friction / Contact / Induction)
       // ────────────────────────────────────────────────
       else if (mode === 'electrostatics_charging') {
+        const SPHERE_CX = 0.9;
+        const SPHERE_CY = 2.16;
+        const SPHERE_CZ = 0;
+        const SPHERE_R = 0.9;
+        const SURFACE_DOT_R = SPHERE_R + 0.012;
+        const SURFACE_BADGE_R = SPHERE_R + 0.095;
+
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a020, metalness: 0.94, roughness: 0.18 });
+        const darkMetalMat = new THREE.MeshPhysicalMaterial({
+          color: 0x1e293b,
+          roughness: 0.32,
+          metalness: 0.62,
+          clearcoat: 0.45,
+        });
+        const chromeTex = createBrushedMetalTexture('#e5ecf4', 0.05);
+
         const stand = new THREE.Group();
-        const base = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.65, 0.75, 0.18, 28),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.4 })
-        );
-        base.position.y = 0.09;
-        const post = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.12, 0.14, 1.6, 20),
-          new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.3, metalness: 0.05 })
-        );
-        post.position.y = 0.9;
+        // Heavy cast-iron stepped base with brass chamfer ring + 4 rubber leveling feet
+        const baseBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.9, 0.12, 40), darkMetalMat);
+        baseBottom.position.y = 0.08;
+        baseBottom.castShadow = true;
+        baseBottom.receiveShadow = true;
+        const baseTop = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.76, 0.12, 36), darkMetalMat);
+        baseTop.position.y = 0.19;
+        baseTop.castShadow = true;
+        const baseTrim = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.022, 10, 40), brassMat);
+        baseTrim.rotation.x = Math.PI / 2;
+        baseTrim.position.y = 0.145;
+        stand.add(baseBottom, baseTop, baseTrim);
+
+        for (let fi = 0; fi < 4; fi++) {
+          const fa = (fi / 4) * Math.PI * 2 + Math.PI / 4;
+          const foot = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.085, 0.095, 0.05, 16),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 })
+          );
+          foot.position.set(Math.cos(fa) * 0.72, 0.025, Math.sin(fa) * 0.72);
+          stand.add(foot);
+        }
+
+        // Knurled lower brass collar + ribbed amber borosilicate dielectric insulator column
+        const lowerCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.16, 28), brassMat);
+        lowerCollar.position.y = 0.31;
+        const insMat = new THREE.MeshPhysicalMaterial({
+          color: 0xfde68a,
+          roughness: 0.16,
+          metalness: 0.04,
+          transparent: true,
+          opacity: 0.84,
+          clearcoat: 0.95,
+          clearcoatRoughness: 0.1,
+        });
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.13, 1.05, 28), insMat);
+        post.position.y = 0.88;
+        stand.add(lowerCollar, post);
+        for (let ri = 0; ri < 4; ri++) {
+          const rib = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.032, 12, 28), insMat);
+          rib.rotation.x = Math.PI / 2;
+          rib.position.y = 0.54 + ri * 0.21;
+          stand.add(rib);
+        }
+        // Upper brass cradle socket gripping the metal sphere cleanly
+        const upperCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.15, 0.16, 28), brassMat);
+        upperCollar.position.y = 1.32;
+        stand.add(upperCollar);
+
+        // Mirror-chrome hollow conducting sphere with subtle brushed sheen
         const sphere = new THREE.Mesh(
-          new THREE.SphereGeometry(0.88, 36, 36),
-          new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.92, roughness: 0.16 })
+          new THREE.SphereGeometry(SPHERE_R, 48, 48),
+          new THREE.MeshPhysicalMaterial({
+            color: 0xe6edf5,
+            map: chromeTex,
+            metalness: 0.9,
+            roughness: 0.11,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.06,
+          })
         );
-        sphere.position.y = 2.15;
+        sphere.position.y = SPHERE_CY;
         sphere.castShadow = true;
-        stand.add(base, post, sphere);
-        stand.position.set(0.9, 0, 0);
-        addShadowDisc(stand, 2.2, 2.2);
-        addToolLabel(stand, 'كرة معدنية معزولة', 0, 3.45, 0);
+        stand.add(sphere);
+
+        stand.position.set(SPHERE_CX, 0, SPHERE_CZ);
+        stand.userData.inspectTag = 'sphere';
+        addShadowDisc(stand, 2.35, 2.35);
+        addToolLabel(stand, 'كرة معدنية معزولة', 0, 3.25, -0.95, { scale: 0.9 });
         appGroup.add(stand);
         dynamicRefs.sphereObj = stand;
 
-        // Charge indicators on sphere
+        // 12 non-overlapping glossy '+' and '−' charges locked STRICTLY onto the sphere surface!
+        const plusTex = createChargeBadgeTexture('+');
+        const minusTex = createChargeBadgeTexture('−');
+        const posMat = new THREE.SpriteMaterial({ map: plusTex, transparent: true, depthTest: true });
+        const negMat = new THREE.SpriteMaterial({ map: minusTex, transparent: true, depthTest: true });
+        const posDotMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.65, roughness: 0.2 });
+        const negDotMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x1d4ed8, emissiveIntensity: 0.65, roughness: 0.2 });
+
+        // Distinct interleaved resting directions (6 '+', 6 '−') — visible from BOTH 3D angle & 90° top-down!
+        const restSpecs: { type: 'p' | 'e'; lat: number; lon: number; poleIdx: number }[] = [
+          // Upper crown ring (clearly visible overhead!)
+          { type: 'p', lat: 0.88, lon: 0.35, poleIdx: 0 },
+          { type: 'e', lat: 0.88, lon: 1.4, poleIdx: 0 },
+          { type: 'p', lat: 0.88, lon: 2.45, poleIdx: 1 },
+          { type: 'e', lat: 0.88, lon: 3.5, poleIdx: 1 },
+          { type: 'p', lat: 0.88, lon: 4.55, poleIdx: 2 },
+          { type: 'e', lat: 0.88, lon: 5.6, poleIdx: 2 },
+          // Equator ring (shifted by 0.52 rad so ZERO overlap!)
+          { type: 'p', lat: 0.2, lon: 0.85, poleIdx: 3 },
+          { type: 'e', lat: 0.2, lon: 1.9, poleIdx: 3 },
+          { type: 'p', lat: 0.2, lon: 2.95, poleIdx: 4 },
+          { type: 'e', lat: 0.2, lon: 4.0, poleIdx: 4 },
+          { type: 'p', lat: 0.2, lon: 5.05, poleIdx: 5 },
+          { type: 'e', lat: 0.2, lon: 6.1, poleIdx: 5 },
+        ];
+
+        // Clean separated arc positions on the left (−X) and right (+X) hemispheres during induction
+        const poleOffsets: [number, number][] = [
+          [0.58, 0.42],   // top front
+          [0.58, -0.42],  // top back
+          [0.24, 0.68],   // mid front
+          [0.24, -0.68],  // mid back
+          [0.05, 0.26],   // outer front
+          [0.05, -0.26],  // outer back
+        ];
+
         dynamicRefs.chargeDots = [];
-        for (let i = 0; i < 12; i++) {
-          const isP = i < 6;
-          const phi = Math.acos(1 - (2 * ((i % 6) + 0.5)) / 6);
-          const theta = ((i % 6) / 6) * Math.PI * 2;
+        restSpecs.forEach((spec) => {
+          const isP = spec.type === 'p';
+          const restDir = new THREE.Vector3(
+            Math.cos(spec.lat) * Math.cos(spec.lon),
+            Math.sin(spec.lat),
+            Math.cos(spec.lat) * Math.sin(spec.lon)
+          ).normalize();
+
+          const [py, pz] = poleOffsets[spec.poleIdx];
+          const poleLeftDir = new THREE.Vector3(-0.78, py, pz).normalize();
+          const poleRightDir = new THREE.Vector3(0.78, py, pz).normalize();
+
+          // Small metallic anchor dot flush on sphere shell
           const dot = new THREE.Mesh(
-            new THREE.SphereGeometry(0.095, 12, 12),
-            new THREE.MeshStandardMaterial({
-              color: isP ? 0xef4444 : 0x38bdf8,
-              emissive: isP ? 0xdc2626 : 0x0284c7,
-              emissiveIntensity: 0.85,
-            })
+            new THREE.SphereGeometry(0.055, 14, 14),
+            isP ? posDotMat : negDotMat
           );
-          const bx = 0.9 + Math.sin(phi) * Math.cos(theta) * 0.93;
-          const by = 2.15 + Math.cos(phi) * 0.93;
-          const bz = Math.sin(phi) * Math.sin(theta) * 0.93;
-          dot.position.set(bx, by, bz);
-          appGroup.add(dot);
-          dynamicRefs.chargeDots.push({ mesh: dot, type: isP ? 'p' : 'e', basePos: new THREE.Vector3(bx, by, bz) });
-        }
+          dot.position.set(
+            SPHERE_CX + restDir.x * SURFACE_DOT_R,
+            SPHERE_CY + restDir.y * SURFACE_DOT_R,
+            SPHERE_CZ + restDir.z * SURFACE_DOT_R
+          );
 
-        // Charging rod / balloon
-        const rodGrp = new THREE.Group();
-        const rodMesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.18, 0.18, 2.6, 24),
-          new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35, metalness: 0.25 })
-        );
-        rodMesh.rotation.z = Math.PI / 2;
-        rodMesh.castShadow = true;
-        rodGrp.add(rodMesh);
-        // Cloth piece at tail
-        const cloth = new THREE.Mesh(
-          new THREE.BoxGeometry(0.8, 0.55, 0.55),
-          new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.92 })
-        );
-        cloth.position.x = -1.35;
-        rodGrp.add(cloth);
-        rodGrp.position.set(-2.3, 2.15, 0);
-        addToolLabel(rodGrp, 'ساق مشحونة', 0, 0.72, 0, { border: 'rgba(250, 204, 21, 0.8)' });
-        appGroup.add(rodGrp);
-        dynamicRefs.rodObj = rodGrp;
+          // Glossy '+' or '−' badge sprite tightly hugging the surface normal
+          const badge = new THREE.Sprite(isP ? posMat : negMat);
+          badge.scale.set(0.25, 0.25, 1);
+          badge.renderOrder = 6;
+          badge.position.set(
+            SPHERE_CX + restDir.x * SURFACE_BADGE_R,
+            SPHERE_CY + restDir.y * SURFACE_BADGE_R,
+            SPHERE_CZ + restDir.z * SURFACE_BADGE_R
+          );
 
-        // Ground wire (shown when grounded)
+          appGroup.add(dot, badge);
+          dynamicRefs.chargeDots!.push({
+            mesh: badge,
+            dot,
+            type: spec.type,
+            restDir,
+            poleLeftDir,
+            poleRightDir,
+          });
+        });
+
+        // Realistic charging rod (glass + silk or ebonite + wool) draggable directly by hand
+        const builtRod = buildRealisticChargingRod(st.rodPolarity);
+        builtRod.group.position.set(-2.3 + st.chargeProgress * 1.15, SPHERE_CY, 0);
+        addToolLabel(builtRod.group, 'ساق زجاجية / مطاطية (اسحب)', 0, 0.68, -0.58, {
+          border: 'rgba(250, 204, 21, 0.85)',
+          scale: 0.86,
+        });
+        appGroup.add(builtRod.group);
+        interactiveHandles.push(builtRod.hitMesh);
+        dynamicRefs.rodObj = builtRod.group;
+        dynamicRefs.rodMat = builtRod.rodMat;
+        dynamicRefs.rodChargeRingMat = builtRod.chargeRingMat;
+        dynamicRefs.rodClothMat = builtRod.clothMat;
+
+        // Ground wire (shown when grounded) with metallic alligator clamp on sphere edge
         const gwPts = [
-          new THREE.Vector3(1.75, 2.15, 0),
-          new THREE.Vector3(3.1, 1.4, 0.2),
-          new THREE.Vector3(3.6, 0.12, 0.2),
+          new THREE.Vector3(SPHERE_CX + SPHERE_R, SPHERE_CY - 0.02, 0.04),
+          new THREE.Vector3(2.95, 1.35, 0.16),
+          new THREE.Vector3(3.6, 0.22, 0.2),
         ];
         const gw = createCurvedWire(gwPts, 0x10b981, 0.045);
         appGroup.add(gw);
         dynamicRefs.groundWire = gw;
 
-        const gndPlate = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.55, 0.55, 0.1, 24),
-          new THREE.MeshStandardMaterial({ color: 0x059669, metalness: 0.7, roughness: 0.3 })
+        // Detailed earthing plate: copper ring + green insulated housing + brass binding terminal
+        const gndGroup = new THREE.Group();
+        const copperPlate = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.62, 0.66, 0.08, 32),
+          new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.85, roughness: 0.28 })
         );
-        gndPlate.position.set(3.6, 0.05, 0.2);
-        appGroup.add(gndPlate);
-        addToolLabel(appGroup, 'تأريض', 3.6, 0.62, 0.2, { border: 'rgba(16, 185, 129, 0.85)', scale: 0.88 });
+        copperPlate.position.y = 0.04;
+        const gndCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.46, 0.5, 0.1, 32),
+          new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.35, roughness: 0.3 })
+        );
+        gndCap.position.y = 0.12;
+        const gndPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.22, 16), brassMat);
+        gndPost.position.y = 0.24;
+        const gndNut = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.07, 6), brassMat);
+        gndNut.position.y = 0.34;
+        gndGroup.add(copperPlate, gndCap, gndPost, gndNut);
+        gndGroup.position.set(3.6, 0, 0.2);
+        addShadowDisc(gndGroup, 1.55, 1.55);
+
+        const gndHit = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.85, 0.85, 1.1, 16),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        gndHit.position.set(3.6, 0.45, 0.2);
+        gndHit.userData.interactiveType = 'ground_toggle';
+        appGroup.add(gndGroup, gndHit);
+        interactiveHandles.push(gndHit);
+        addToolLabel(appGroup, 'تأريض (انقر)', 3.6, 0.55, 0.86, {
+          border: 'rgba(16, 185, 129, 0.88)',
+          scale: 0.84,
+        });
       }
 
       // ────────────────────────────────────────────────
@@ -1060,34 +1534,43 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       else if (mode === 'electroscope_lab') {
         const esGrp = new THREE.Group();
         addShadowDisc(esGrp, 2.6, 2.6);
-        // Wood/metal base
+        // Walnut stepped base + brass trim
         const base = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.15, 1.25, 0.26, 32),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.35 })
+          new THREE.CylinderGeometry(1.18, 1.28, 0.26, 36),
+          new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.58, metalness: 0.08 })
         );
         base.position.y = 0.13;
+        base.castShadow = true;
         esGrp.add(base);
-        // Glass cylinder (transparent, depthWrite: false)
+        const baseTrim = new THREE.Mesh(
+          new THREE.TorusGeometry(1.16, 0.032, 10, 36),
+          new THREE.MeshStandardMaterial({ color: 0xd4a020, metalness: 0.92, roughness: 0.22 })
+        );
+        baseTrim.rotation.x = Math.PI / 2;
+        baseTrim.position.y = 0.26;
+        esGrp.add(baseTrim);
+        // Realistic curved borosilicate bell jar (transparent, depthWrite: false)
         const glass = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.02, 1.02, 2.15, 32, 1, false),
+          createBellJarGeometry(1.02, 2.2),
           new THREE.MeshPhysicalMaterial({
             color: 0xe0f2fe,
             transparent: true,
-            opacity: 0.24,
-            roughness: 0.08,
-            metalness: 0.05,
+            opacity: 0.25,
+            roughness: 0.06,
+            metalness: 0.04,
+            clearcoat: 1.0,
             depthWrite: false,
           })
         );
-        glass.position.y = 1.32;
+        glass.position.y = 0.24;
         glass.renderOrder = 2;
         esGrp.add(glass);
         // Cork stopper
         const cork = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.42, 0.38, 0.35, 24),
-          new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.92 })
+          new THREE.CylinderGeometry(0.45, 0.39, 0.36, 24),
+          new THREE.MeshStandardMaterial({ color: 0x9c6234, roughness: 0.94 })
         );
-        cork.position.y = 2.45;
+        cork.position.y = 2.48;
         esGrp.add(cork);
         // Brass stem
         const stem = new THREE.Mesh(
@@ -1096,47 +1579,60 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         );
         stem.position.y = 2.05;
         esGrp.add(stem);
-        // Top brass disc
+        // Top convex brass collector disc
         const disc = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.85, 0.85, 0.12, 32),
-          new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.95, roughness: 0.16 })
+          new THREE.CylinderGeometry(0.86, 0.82, 0.12, 36),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.95, roughness: 0.14 })
         );
         disc.position.y = 3.12;
         disc.castShadow = true;
         esGrp.add(disc);
+        const discRim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.84, 0.045, 12, 36),
+          new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.96, roughness: 0.16 })
+        );
+        discRim.rotation.x = Math.PI / 2;
+        discRim.position.y = 3.12;
+        esGrp.add(discRim);
         // Gold leaves
-        const leafMat = new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.95, roughness: 0.15, side: THREE.DoubleSide });
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.95, roughness: 0.14, side: THREE.DoubleSide });
         const leafL = new THREE.Group();
         leafL.position.set(-0.04, 1.48, 0);
-        const lmL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.95, 0.22), leafMat);
+        const lmL = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.95, 0.24), leafMat);
         lmL.position.y = -0.46;
         leafL.add(lmL);
         const leafR = new THREE.Group();
         leafR.position.set(0.04, 1.48, 0);
-        const lmR = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.95, 0.22), leafMat);
+        const lmR = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.95, 0.24), leafMat);
         lmR.position.y = -0.46;
         leafR.add(lmR);
         esGrp.add(leafL, leafR);
+        // Internal graduated brass protractor arc inside jar
+        const degreeArc = new THREE.Mesh(
+          new THREE.RingGeometry(0.62, 0.72, 24, 1, -Math.PI * 0.85, Math.PI * 0.7),
+          new THREE.MeshStandardMaterial({ color: 0xd4a020, metalness: 0.88, roughness: 0.25, side: THREE.DoubleSide })
+        );
+        degreeArc.position.set(0, 1.48, -0.06);
+        esGrp.add(degreeArc);
         dynamicRefs.leafLeft = leafL;
         dynamicRefs.leafRight = leafR;
+        esGrp.userData.inspectTag = 'electroscope';
         addToolLabel(esGrp, 'كشاف كهربائي', 0, 3.62, 0);
         addToolLabel(esGrp, 'ورقتا ذهب', 1.55, 1.15, 0.2, { border: 'rgba(250, 204, 21, 0.8)', scale: 0.85 });
         appGroup.add(esGrp);
 
-        // Approach rod
-        const rodGrp = new THREE.Group();
-        const rod = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.14, 0.14, 2.2, 20),
-          new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.2 })
-        );
-        rod.rotation.z = Math.PI / 2;
-        rodGrp.add(rod);
-        addToolLabel(rodGrp, 'ساق مشحونة', 0, 0.52, 0, { scale: 0.88 });
-        rodGrp.position.set(-2.5, 3.65, 0);
-        appGroup.add(rodGrp);
-        dynamicRefs.rodObj = rodGrp;
+        // Realistic draggable approach rod
+        const builtRod = buildRealisticChargingRod(st.rodPolarity);
+        addToolLabel(builtRod.group, 'ساق زجاجية (اسحب للقرص)', 0, 0.65, 0, { scale: 0.88, border: 'rgba(56, 189, 248, 0.85)' });
+        builtRod.group.position.set(-2.2 + st.chargeProgress * 2.05, 4.2 - st.chargeProgress * 0.85, 0);
+        appGroup.add(builtRod.group);
+        interactiveHandles.push(builtRod.hitMesh);
+        dynamicRefs.rodObj = builtRod.group;
+        dynamicRefs.rodMat = builtRod.rodMat;
+        dynamicRefs.rodChargeRingMat = builtRod.chargeRingMat;
+        dynamicRefs.rodClothMat = builtRod.clothMat;
 
-        // Ground wire
+        // Ground wire + clickable grounding pad
         const gw = createCurvedWire(
           [new THREE.Vector3(0.8, 3.12, 0), new THREE.Vector3(2.4, 2.2, 0), new THREE.Vector3(2.9, 0.08, 0)],
           0x10b981,
@@ -1144,7 +1640,20 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         );
         appGroup.add(gw);
         dynamicRefs.groundWire = gw;
-        addToolLabel(appGroup, 'سلك تأريض', 2.9, 0.65, 0, { border: 'rgba(16, 185, 129, 0.85)', scale: 0.85 });
+        const esGndPad = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 0.48, 0.1, 24),
+          new THREE.MeshStandardMaterial({ color: 0x059669, metalness: 0.72, roughness: 0.26 })
+        );
+        esGndPad.position.set(2.9, 0.05, 0);
+        const esGndHit = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.75, 0.75, 1.0, 14),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        esGndHit.position.set(2.9, 0.4, 0);
+        esGndHit.userData.interactiveType = 'ground_toggle';
+        appGroup.add(esGndPad, esGndHit);
+        interactiveHandles.push(esGndHit);
+        addToolLabel(appGroup, 'تأريض (انقر)', 2.9, 0.65, 0, { border: 'rgba(16, 185, 129, 0.85)', scale: 0.85 });
       }
 
       // ────────────────────────────────────────────────
@@ -1152,33 +1661,70 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       // ────────────────────────────────────────────────
       else if (mode === 'coulomb_lab') {
         const rail = new THREE.Mesh(
-          new THREE.BoxGeometry(8.4, 0.12, 0.6),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.35 })
+          createBeveledChassisGeometry(8.5, 0.14, 0.66, 0.025),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.78, roughness: 0.26 })
         );
-        rail.position.y = 0.06;
+        rail.position.y = 0.0;
         appGroup.add(rail);
+        // Brass cm graduation ticks along the Coulomb rail
+        const tickMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.25 });
+        for (let tx = -3.6; tx <= 3.61; tx += 0.6) {
+          const tick = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.015, tx % 1.2 === 0 ? 0.42 : 0.24), tickMat);
+          tick.position.set(tx, 0.078, 0.12);
+          appGroup.add(tick);
+        }
 
         const makeCharge = (color: number) => {
           const g = new THREE.Group();
+          const collar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.22, 0.14, 20),
+            new THREE.MeshStandardMaterial({ color: 0xd4a020, metalness: 0.92, roughness: 0.2 })
+          );
+          collar.position.y = 0.18;
           const stP = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.08, 0.08, 1.5, 16),
-            new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.4 })
+            new THREE.CylinderGeometry(0.085, 0.085, 1.5, 18),
+            new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.18, clearcoat: 0.6 })
           );
-          stP.position.y = 0.85;
+          stP.position.y = 0.88;
           const sp = new THREE.Mesh(
-            new THREE.SphereGeometry(0.55, 32, 32),
-            new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.25, roughness: 0.25, metalness: 0.25 })
+            new THREE.SphereGeometry(0.56, 36, 36),
+            new THREE.MeshPhysicalMaterial({
+              color,
+              emissive: color,
+              emissiveIntensity: 0.22,
+              roughness: 0.14,
+              metalness: 0.35,
+              clearcoat: 0.9,
+              clearcoatRoughness: 0.08,
+            })
           );
-          sp.position.y = 1.75;
+          sp.position.y = 1.78;
           sp.castShadow = true;
-          g.add(stP, sp);
+          const eqRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.62, 0.022, 10, 32),
+            new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 })
+          );
+          eqRing.rotation.x = Math.PI / 2;
+          eqRing.position.y = 1.78;
+          g.add(collar, stP, sp, eqRing);
+          g.userData.inspectTag = 'coulomb';
           return g;
         };
 
         const q1 = makeCharge(0xef4444);
-        addToolLabel(q1, 'الشحنة q₁', 0, 2.7, 0, { border: 'rgba(239, 68, 68, 0.85)' });
+        const q1Hit = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 12), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+        q1Hit.position.y = 1.75;
+        q1Hit.userData.interactiveType = 'coulomb_charge';
+        q1.add(q1Hit);
+        interactiveHandles.push(q1Hit);
+        addToolLabel(q1, 'الشحنة q₁ (اسحب)', 0, 2.7, 0, { border: 'rgba(239, 68, 68, 0.85)' });
         const q2 = makeCharge(0x0ea5e9);
-        addToolLabel(q2, 'الشحنة q₂', 0, 2.7, 0, { border: 'rgba(14, 165, 233, 0.85)' });
+        const q2Hit = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 12), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+        q2Hit.position.y = 1.75;
+        q2Hit.userData.interactiveType = 'coulomb_charge';
+        q2.add(q2Hit);
+        interactiveHandles.push(q2Hit);
+        addToolLabel(q2, 'الشحنة q₂ (اسحب)', 0, 2.7, 0, { border: 'rgba(14, 165, 233, 0.85)' });
         appGroup.add(q1, q2);
         dynamicRefs.q1Obj = q1;
         dynamicRefs.q2Obj = q2;
@@ -1200,41 +1746,60 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       else if (mode === 'magnetism_field') {
         const magGrp = new THREE.Group();
         const north = new THREE.Mesh(
-          new THREE.BoxGeometry(1.75, 0.55, 0.85),
-          new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.25 })
+          createBeveledChassisGeometry(1.66, 0.56, 0.86, 0.055),
+          new THREE.MeshPhysicalMaterial({
+            color: 0xdc2626,
+            roughness: 0.22,
+            metalness: 0.28,
+            clearcoat: 0.85,
+            clearcoatRoughness: 0.12,
+          })
         );
-        north.position.set(-0.88, 0.35, 0);
+        north.position.set(-0.9, 0.08, 0);
         north.castShadow = true;
         const south = new THREE.Mesh(
-          new THREE.BoxGeometry(1.75, 0.55, 0.85),
-          new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35, metalness: 0.25 })
+          createBeveledChassisGeometry(1.66, 0.56, 0.86, 0.055),
+          new THREE.MeshPhysicalMaterial({
+            color: 0x1d4ed8,
+            roughness: 0.22,
+            metalness: 0.28,
+            clearcoat: 0.85,
+            clearcoatRoughness: 0.12,
+          })
         );
-        south.position.set(0.88, 0.35, 0);
+        south.position.set(0.9, 0.08, 0);
         south.castShadow = true;
-        const nLbl = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ map: createLabelPlateTexture('N', '#ef4444', '#fff') }));
-        nLbl.position.set(-1.35, 0.64, 0);
+        const centerBand = new THREE.Mesh(
+          createBeveledChassisGeometry(0.16, 0.58, 0.88, 0.025),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.18 })
+        );
+        centerBand.position.set(0, 0.07, 0);
+        centerBand.castShadow = true;
+        const nLbl = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.52), new THREE.MeshBasicMaterial({ map: createLabelPlateTexture('N', '#b91c1c', '#fff') }));
+        nLbl.position.set(-1.32, 0.65, 0);
         nLbl.rotation.x = -Math.PI / 2;
-        const sLbl = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshBasicMaterial({ map: createLabelPlateTexture('S', '#2563eb', '#fff') }));
-        sLbl.position.set(1.35, 0.64, 0);
+        const sLbl = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.52), new THREE.MeshBasicMaterial({ map: createLabelPlateTexture('S', '#1e40af', '#fff') }));
+        sLbl.position.set(1.32, 0.65, 0);
         sLbl.rotation.x = -Math.PI / 2;
-        magGrp.add(north, south, nLbl, sLbl);
+        magGrp.add(north, south, centerBand, nLbl, sLbl);
+        magGrp.userData.inspectTag = 'magnet';
         dynamicRefs.magShadowDisc = addShadowDisc(magGrp, 4.4, 1.8);
         addToolLabel(magGrp, 'مغناطيس ساق', 0, 1.12, 0);
         appGroup.add(magGrp);
         dynamicRefs.magGrp = magGrp;
 
-        // Dipole magnetic field loops
+        // Luminous 3D Dipole magnetic field tube arcs
         const loops = new THREE.Group();
+        const tubeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.56 });
         for (let i = 1; i <= 4; i++) {
           const r = 0.8 + i * 0.52;
           const pts: THREE.Vector3[] = [];
-          for (let a = 0; a <= 36; a++) {
-            const ang = (a / 36) * Math.PI;
-            pts.push(new THREE.Vector3(Math.cos(ang) * (1.2 + r * 0.8), 0.38, Math.sin(ang) * r));
+          for (let a = 0; a <= 32; a++) {
+            const ang = (a / 32) * Math.PI;
+            pts.push(new THREE.Vector3(Math.cos(ang) * (1.25 + r * 0.8), 0.36, Math.sin(ang) * r));
           }
-          const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
-          const lineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 });
-          const l1 = new THREE.Line(lineGeo, lineMat);
+          const curve = new THREE.CatmullRomCurve3(pts);
+          const l1 = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.016, 6, false), tubeMat);
           const l2 = l1.clone();
           l2.scale.z = -1;
           loops.add(l1, l2);
@@ -1415,22 +1980,12 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         appGroup.add(fGrp);
         dynamicRefs.filingsGroup = fGrp;
 
-        // Compass needle
-        const cBase = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.45, 0.48, 0.12, 24),
-          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5, roughness: 0.3 })
-        );
-        cBase.position.set(0, 0.08, 1.9);
-        const needle = new THREE.Group();
-        needle.position.set(0, 0.2, 1.9);
-        const nTip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.36, 8), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
-        nTip.rotation.z = -Math.PI / 2;
-        nTip.position.x = 0.18;
-        const sTip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.36, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
-        sTip.rotation.z = Math.PI / 2;
-        sTip.position.x = -0.18;
-        needle.add(nTip, sTip);
-        appGroup.add(cBase, needle);
+        // Realistic Brass-Bezel Pocket Compass
+        const { group: compassGrp, needle } = buildPocketCompass(0.5);
+        compassGrp.position.set(0, 0, 1.9);
+        compassGrp.userData.inspectTag = 'compass';
+        addShadowDisc(compassGrp, 1.3, 1.3);
+        appGroup.add(compassGrp);
         addToolLabel(appGroup, 'بوصلة', 0, 0.65, 1.9, { scale: 0.82 });
         dynamicRefs.compassNeedle = needle;
 
@@ -1477,36 +2032,19 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         addToolLabel(psu, 'بطارية / مجهّز جهد', 0, 1.82, 0);
         appGroup.add(psu);
 
-        // Knife Switch (front left)
-        const swUnit = buildBoxUnit(1.35, 0.28, 0.82, 0x334155, 0x0f172a);
-        swUnit.position.set(-2.45, 0, 1.55);
-        addShadowDisc(swUnit, 1.6, 1.05);
-        [-0.42, 0.42].forEach((px, idx) => {
-          const post = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.07, 0.07, 0.26, 14),
-            new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.9, roughness: 0.2 })
-          );
-          post.position.set(px, 0.4, 0);
-          swUnit.add(post);
-          addBananaJack(swUnit, px, 0.16, 0.42, idx === 0 ? 0xef4444 : 0xef4444);
+        // Realistic Knife Switch (front left) — grab/click the handle directly!
+        const builtSw = buildRealisticKnifeSwitch(addBananaJack, {
+          handleColor: st.switchClosed ? 0x10b981 : 0xef4444,
+          interactiveTag: 'ohm_switch',
         });
-        const ohmSwPivot = new THREE.Group();
-        ohmSwPivot.position.set(-0.42, 0.48, 0);
-        const ohmBlade = new THREE.Mesh(
-          new THREE.BoxGeometry(0.88, 0.07, 0.07),
-          new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.9, roughness: 0.2 })
-        );
-        ohmBlade.position.x = 0.44;
-        const ohmHandle = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.08, 0.08, 0.22, 12),
-          new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 })
-        );
-        ohmHandle.position.set(0.86, 0.08, 0);
-        ohmSwPivot.add(ohmBlade, ohmHandle);
-        swUnit.add(ohmSwPivot);
-        dynamicRefs.ohmSwitchLever = ohmSwPivot;
-        addToolLabel(swUnit, 'مفتاح كهربائي', 0, 1.12, 0, { scale: 0.82 });
-        appGroup.add(swUnit);
+        builtSw.group.position.set(-2.45, 0, 1.55);
+        addShadowDisc(builtSw.group, 1.75, 1.15);
+        interactiveHandles.push(builtSw.hitMesh);
+        dynamicRefs.ohmSwitchLever = builtSw.leverPivot;
+        dynamicRefs.switchHandleMat = builtSw.handleMat;
+        dynamicRefs.switchLedMat = builtSw.indicatorMat;
+        addToolLabel(builtSw.group, 'مفتاح (اضغط / اسحب)', 0, 1.18, 0, { scale: 0.82 });
+        appGroup.add(builtSw.group);
 
         // Ammeter (top center) with (+) red & (-) blue jacks
         const amm = buildBoxUnit(1.9, 1.15, 1.1, 0x1e3a5f, 0x0f172a);
@@ -1536,52 +2074,35 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         addToolLabel(vm, 'فولتميتر (توازي)', 0, 1.68, 0);
         appGroup.add(vm);
 
-        // Two Glowing Bulbs / Resistors with (+) red & (-) blue binding posts
-        const makeBulb = (x: number, z: number) => {
-          const g = new THREE.Group();
-          const plinth = new THREE.Mesh(
-            new THREE.BoxGeometry(1.25, 0.14, 0.75),
-            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.35 })
-          );
-          plinth.position.y = 0.07;
-          const sock = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.36, 0.42, 0.3, 20),
-            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.3 })
-          );
-          sock.position.y = 0.24;
-          const postMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.9, roughness: 0.2 });
-          const pLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.18, 12), postMat);
-          pLeft.position.set(-0.46, 0.21, 0);
-          const pRight = pLeft.clone();
-          pRight.position.x = 0.46;
-          addBananaJack(g, -0.46, 0.22, 0.38, 0xef4444);
-          addBananaJack(g, 0.46, 0.22, 0.38, 0x2563eb);
-          const mat = new THREE.MeshStandardMaterial({
-            color: 0xfef3c7,
-            emissive: 0xfbbf24,
-            emissiveIntensity: 0.1,
-            roughness: 0.15,
-            transparent: true,
-            opacity: 0.92,
-          });
-          const glass = new THREE.Mesh(new THREE.SphereGeometry(0.45, 28, 28), mat);
-          glass.position.y = 0.8;
-          const light = new THREE.PointLight(0xfbbf24, 0, 5);
-          light.position.y = 0.9;
-          g.add(plinth, sock, pLeft, pRight, glass, light);
-          g.position.set(x, 0, z);
-          appGroup.add(g);
-          return { mat, light };
-        };
-
-        const b1 = makeBulb(-0.6, 1.15);
-        const b2 = makeBulb(1.15, 1.15);
-        addToolLabel(appGroup, 'مصباح 1 (R₁)', -0.6, 1.65, 1.15, { scale: 0.85 });
-        addToolLabel(appGroup, 'مصباح 2 (R₂)', 1.15, 1.65, 1.15, { scale: 0.85 });
-        dynamicRefs.bulbGlow1 = b1.mat;
-        dynamicRefs.bulbLight1 = b1.light;
-        dynamicRefs.bulbGlow2 = b2.mat;
-        dynamicRefs.bulbLight2 = b2.light;
+        // Two Realistic Pear Glass Bulbs with Coiled Tungsten Filaments
+        const b1Built = buildRealisticBulbUnit(addBananaJack);
+        b1Built.group.position.set(-0.6, 0, 1.15);
+        b1Built.group.userData.inspectTag = 'circuit';
+        addShadowDisc(b1Built.group, 1.55, 1.1);
+        appGroup.add(b1Built.group);
+        const b2Built = buildRealisticBulbUnit(addBananaJack);
+        b2Built.group.position.set(1.15, 0, 1.15);
+        b2Built.group.userData.inspectTag = 'circuit';
+        addShadowDisc(b2Built.group, 1.55, 1.1);
+        appGroup.add(b2Built.group);
+        addToolLabel(appGroup, 'مصباح 1 (R₁)', -0.6, 1.72, 1.15, { scale: 0.85 });
+        addToolLabel(appGroup, 'مصباح 2 (R₂)', 1.15, 1.72, 1.15, { scale: 0.85 });
+        dynamicRefs.bulbGlow1 = b1Built.filamentMat;
+        dynamicRefs.bulbGlass1 = b1Built.glassMat;
+        dynamicRefs.bulbLight1 = b1Built.light;
+        dynamicRefs.bulbHalo1 = b1Built.haloSprite;
+        dynamicRefs.bulbHaloMat1 = b1Built.haloMat;
+        dynamicRefs.bulbPool1 = b1Built.poolMesh;
+        dynamicRefs.bulbPoolMat1 = b1Built.poolMat;
+        dynamicRefs.bulbRingMat1 = b1Built.statusRingMat;
+        dynamicRefs.bulbGlow2 = b2Built.filamentMat;
+        dynamicRefs.bulbGlass2 = b2Built.glassMat;
+        dynamicRefs.bulbLight2 = b2Built.light;
+        dynamicRefs.bulbHalo2 = b2Built.haloSprite;
+        dynamicRefs.bulbHaloMat2 = b2Built.haloMat;
+        dynamicRefs.bulbPool2 = b2Built.poolMesh;
+        dynamicRefs.bulbPoolMat2 = b2Built.poolMat;
+        dynamicRefs.bulbRingMat2 = b2Built.statusRingMat;
 
         // Exact world coordinates for every jack
         const psuP = new THREE.Vector3(-3.45, 0.28, 0.84);
@@ -1830,26 +2351,37 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         addShadowDisc(voltaicGrp, 2.6, 2.6);
         voltaicGrp.position.set(-1.3, 0, 0);
         const beaker = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.1, 1.0, 2.0, 32),
-          new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.32, roughness: 0.08, depthWrite: false })
+          createBeakerGeometry(1.1, 1.0, 2.0),
+          new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.3, roughness: 0.06, clearcoat: 1.0, depthWrite: false })
         );
-        beaker.position.set(0, 1.0, 0);
+        beaker.position.set(0, 0, 0);
         const liquid = new THREE.Mesh(
           new THREE.CylinderGeometry(0.98, 0.94, 1.35, 32),
-          new THREE.MeshStandardMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.52, roughness: 0.12 })
+          new THREE.MeshPhysicalMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.56, roughness: 0.1, clearcoat: 0.85 })
         );
         liquid.position.set(0, 0.72, 0);
+        const meniscus = new THREE.Mesh(
+          new THREE.TorusGeometry(0.97, 0.02, 8, 36),
+          new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.7 })
+        );
+        meniscus.rotation.x = Math.PI / 2;
+        meniscus.position.set(0, 1.4, 0);
         const cu = new THREE.Mesh(
           new THREE.BoxGeometry(0.28, 2.2, 0.08),
-          new THREE.MeshStandardMaterial({ color: 0xc2410c, metalness: 0.9, roughness: 0.24 })
+          new THREE.MeshStandardMaterial({ color: 0xc2410c, metalness: 0.94, roughness: 0.2 })
         );
         cu.position.set(-0.48, 1.35, 0);
         const zn = new THREE.Mesh(
           new THREE.BoxGeometry(0.28, 2.2, 0.08),
-          new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.28 })
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.94, roughness: 0.22 })
         );
         zn.position.set(0.48, 1.35, 0);
-        voltaicGrp.add(beaker, liquid, cu, zn);
+        const clipMat = new THREE.MeshStandardMaterial({ color: 0xd4a020, metalness: 0.94, roughness: 0.18 });
+        const cuClip = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.14), clipMat);
+        cuClip.position.set(-0.48, 2.38, 0);
+        const znClip = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.14), clipMat);
+        znClip.position.set(0.48, 2.38, 0);
+        voltaicGrp.add(beaker, liquid, meniscus, cu, zn, cuClip, znClip);
 
         const vp1 = [new THREE.Vector3(-0.48, 2.35, 0), new THREE.Vector3(1.15, 2.5, -0.35), new THREE.Vector3(2.85, 0.28, 0.64)];
         const vp2 = [new THREE.Vector3(0.48, 2.35, 0), new THREE.Vector3(1.85, 1.9, 0.75), new THREE.Vector3(4.15, 0.28, 0.64)];
@@ -1939,6 +2471,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         // Load block right with L / N / E terminals + load indicator bulb
         const load = buildBoxUnit(2.1, 1.25, 1.3, 0x0f2544, 0x38bdf8);
         load.position.set(3.0, 0, 0);
+        load.userData.inspectTag = 'appliances';
         addShadowDisc(load, 2.5, 1.65);
         addBananaJack(load, -0.7, 0.3, 0.66, 0xef4444); // L
         addBananaJack(load, 0, 0.3, 0.66, 0x2563eb); // N
@@ -2047,24 +2580,19 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         addToolLabel(bat, 'بطارية 1.5V', 0, 1.62, 0);
         appGroup.add(bat);
 
-        // Knife Switch (front right)
-        const oSw = buildBoxUnit(1.35, 0.26, 0.78, 0x334155, 0x0f172a);
-        oSw.position.set(2.6, 0, 1.35);
-        addShadowDisc(oSw, 1.6, 1.0);
-        addBananaJack(oSw, -0.45, 0.15, 0.4, 0xef4444);
-        addBananaJack(oSw, 0.45, 0.15, 0.4, 0xef4444);
-        const oPivot = new THREE.Group();
-        oPivot.position.set(-0.42, 0.4, 0);
-        const oBlade = new THREE.Mesh(
-          new THREE.BoxGeometry(0.86, 0.06, 0.06),
-          new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.9 })
-        );
-        oBlade.position.x = 0.43;
-        oPivot.add(oBlade);
-        oSw.add(oPivot);
-        dynamicRefs.oerstedSwitchLever = oPivot;
-        addToolLabel(oSw, 'مفتاح كهربائي', 0, 1.05, 0, { scale: 0.82 });
-        appGroup.add(oSw);
+        // Realistic Knife Switch (front right) — grab/click to energize solenoid!
+        const builtOSw = buildRealisticKnifeSwitch(addBananaJack, {
+          handleColor: st.emCurrentA > 0 ? 0x10b981 : 0xef4444,
+          interactiveTag: 'oersted_switch',
+        });
+        builtOSw.group.position.set(2.6, 0, 1.35);
+        addShadowDisc(builtOSw.group, 1.7, 1.1);
+        interactiveHandles.push(builtOSw.hitMesh);
+        dynamicRefs.oerstedSwitchLever = builtOSw.leverPivot;
+        dynamicRefs.oerstedHandleMat = builtOSw.handleMat;
+        dynamicRefs.oerstedLedMat = builtOSw.indicatorMat;
+        addToolLabel(builtOSw.group, 'مفتاح (اضغط / اسحب)', 0, 1.12, 0, { scale: 0.82 });
+        appGroup.add(builtOSw.group);
 
         // Both (+) and (-) wires completing circuit: Battery+ -> Switch -> Solenoid+ & Solenoid- -> Battery-
         const ow1 = [new THREE.Vector3(2.3, 0.25, -0.21), new THREE.Vector3(3.15, 0.52, 0.65), new THREE.Vector3(3.05, 0.15, 1.75)];
@@ -2077,22 +2605,12 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         appGroup.add(createCurvedWire(ow3, 0x2563eb, 0.044));
         buildFlowParticles(new THREE.CatmullRomCurve3(ow3), 5, 0x93c5fd, 'oersted');
 
-        // Compass needle pivoting live
-        const cBase = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.55, 0.6, 0.14, 28),
-          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5 })
-        );
-        cBase.position.set(-0.6, 0.08, 1.65);
-        const needle = new THREE.Group();
-        needle.position.set(-0.6, 0.22, 1.65);
-        const nTip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.48, 8), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
-        nTip.rotation.z = -Math.PI / 2;
-        nTip.position.x = 0.24;
-        const sTip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.48, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
-        sTip.rotation.z = Math.PI / 2;
-        sTip.position.x = -0.24;
-        needle.add(nTip, sTip);
-        appGroup.add(cBase, needle);
+        // Brass-Bezel Compass needle pivoting live
+        const { group: oCompassGrp, needle } = buildPocketCompass(0.58);
+        oCompassGrp.position.set(-0.6, 0, 1.65);
+        oCompassGrp.userData.inspectTag = 'compass';
+        addShadowDisc(oCompassGrp, 1.45, 1.45);
+        appGroup.add(oCompassGrp);
         addToolLabel(appGroup, 'ملف لولبي + قلب حديد', -0.6, 2.22, 0, { border: 'rgba(245, 158, 11, 0.85)' });
         addToolLabel(appGroup, 'إبرة بوصلة', -0.6, 0.72, 1.65, { scale: 0.85 });
         dynamicRefs.compassNeedle = needle;
@@ -2115,10 +2633,18 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       // 10. ELECTROMAGNETIC INDUCTION & AC/DC GENERATOR (Slip Rings / Commutator + Brushes + Dual Wires)
       // ────────────────────────────────────────────────
       else if (mode === 'electromagnetic_induction') {
-        const nPole = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, 1.8), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 }));
-        nPole.position.set(-2.3, 1.1, 0);
-        const sPole = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, 1.8), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35 }));
-        sPole.position.set(1.3, 1.1, 0);
+        const nPole = new THREE.Mesh(
+          createBeveledChassisGeometry(1.1, 1.45, 1.8, 0.06),
+          new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.24, metalness: 0.26, clearcoat: 0.8 })
+        );
+        nPole.position.set(-2.3, 0.35, 0);
+        nPole.castShadow = true;
+        const sPole = new THREE.Mesh(
+          createBeveledChassisGeometry(1.1, 1.45, 1.8, 0.06),
+          new THREE.MeshPhysicalMaterial({ color: 0x1d4ed8, roughness: 0.24, metalness: 0.26, clearcoat: 0.8 })
+        );
+        sPole.position.set(1.3, 0.35, 0);
+        sPole.castShadow = true;
         appGroup.add(nPole, sPole);
 
         const rotor = new THREE.Group();
@@ -2223,27 +2749,35 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         addToolLabel(inBox, 'مصدر أولي V₁', 0, 1.82, 0, { border: 'rgba(249, 115, 22, 0.85)', scale: 0.88 });
         appGroup.add(inBox);
 
-        // Closed laminated soft iron core centered at x = 0
-        const coreMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.88, roughness: 0.36 });
-        const top = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.5, 0.92), coreMat);
-        top.position.set(0, 2.25, 0);
-        const bot = top.clone();
-        bot.position.y = 0.28;
-        const leftL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.0, 0.92), coreMat);
-        leftL.position.set(-1.17, 1.26, 0);
-        const rightL = leftL.clone();
-        rightL.position.x = 1.17;
+        // Closed beveled laminated soft iron core centered at x = 0
+        const coreMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.9, roughness: 0.3 });
+        const top = new THREE.Mesh(createBeveledChassisGeometry(2.92, 0.5, 0.92, 0.035), coreMat);
+        top.position.set(0, 2.0, 0);
+        const bot = new THREE.Mesh(createBeveledChassisGeometry(2.92, 0.5, 0.92, 0.035), coreMat);
+        bot.position.set(0, 0.03, 0);
+        const leftL = new THREE.Mesh(createBeveledChassisGeometry(0.56, 1.98, 0.92, 0.03), coreMat);
+        leftL.position.set(-1.17, 0.28, 0);
+        const rightL = new THREE.Mesh(createBeveledChassisGeometry(0.56, 1.98, 0.92, 0.03), coreMat);
+        rightL.position.set(1.17, 0.28, 0);
         appGroup.add(top, bot, leftL, rightL);
 
-        const cMat1 = new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.9, roughness: 0.22 });
-        const cMat2 = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.9, roughness: 0.22 });
-        for (let i = 0; i < 6; i++) {
-          const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 10, 24), cMat1);
+        const cMat1 = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.94, roughness: 0.2 });
+        const cMat2 = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.9, roughness: 0.22 });
+        const flangeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.25 });
+        [-1.17, 1.17].forEach((cx) => {
+          [0.58, 1.88].forEach((cy) => {
+            const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 26), flangeMat);
+            fl.position.set(cx, cy, 0);
+            appGroup.add(fl);
+          });
+        });
+        for (let i = 0; i < 10; i++) {
+          const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.046, 10, 26), cMat1);
           r1.rotation.x = Math.PI / 2;
-          r1.position.set(-1.17, 0.75 + i * 0.2, 0);
-          const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.055, 10, 24), cMat2);
+          r1.position.set(-1.17, 0.68 + i * 0.125, 0);
+          const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.046, 10, 26), cMat2);
           r2.rotation.x = Math.PI / 2;
-          r2.position.set(1.17, 0.75 + i * 0.2, 0);
+          r2.position.set(1.17, 0.68 + i * 0.125, 0);
           appGroup.add(r1, r2);
         }
 
@@ -2280,14 +2814,20 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         appGroup.add(outBox);
 
         const bulbSock = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.28, 0.34, 0.24, 16),
-          new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75 })
+          new THREE.CylinderGeometry(0.28, 0.34, 0.24, 20),
+          new THREE.MeshStandardMaterial({ color: 0xd4a020, metalness: 0.94, roughness: 0.2 })
         );
         bulbSock.position.set(3.3, 1.48, 0);
-        const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 0.2 });
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 20), bulbMat);
-        bulb.position.set(3.3, 1.9, 0);
-        appGroup.add(bulbSock, bulb);
+        const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xffaa00, emissiveIntensity: 0.25, roughness: 0.2 });
+        const bulbFil = new THREE.Mesh(createFilamentCoilGeometry(), bulbMat);
+        bulbFil.position.set(3.3, 1.56, 0);
+        const bulbGlass = new THREE.Mesh(
+          createPearBulbGeometry(),
+          new THREE.MeshPhysicalMaterial({ color: 0xfff8eb, transparent: true, opacity: 0.34, roughness: 0.07, clearcoat: 1.0, depthWrite: false })
+        );
+        bulbGlass.position.set(3.3, 1.55, 0);
+        bulbGlass.renderOrder = 3;
+        appGroup.add(bulbSock, bulbFil, bulbGlass);
         dynamicRefs.bulbGlow1 = bulbMat;
 
         // Primary 2-wire circuit (inBox -> Primary coil)
@@ -2314,28 +2854,42 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       // 12. ENERGY SOURCES (Solar / Wind / Hydro wired to Power Collector Meter & Load Bulb)
       // ────────────────────────────────────────────────
       else if (mode === 'energy_sources_lab') {
-        // Solar Panel + Junction Box
-        const spMat = new THREE.MeshStandardMaterial({ color: 0x0c4a6e, emissive: 0x0284c7, emissiveIntensity: 0.35, metalness: 0.7, roughness: 0.18 });
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.1, 1.55), spMat);
-        panel.position.set(-2.7, 1.35, -0.75);
-        panel.rotation.x = 0.45;
-        const pPole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.25, 16), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+        // Solar Panel (silicon wafer grid + aluminum frame) + Junction Box
+        const solarTex = createSolarCellTexture();
+        const spMat = new THREE.MeshPhysicalMaterial({ map: solarTex, emissive: 0x0284c7, emissiveIntensity: 0.32, metalness: 0.65, roughness: 0.16, clearcoat: 0.95 });
+        const panelFrame = new THREE.Mesh(createBeveledChassisGeometry(2.42, 0.12, 1.66, 0.025), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.92, roughness: 0.24 }));
+        panelFrame.position.set(-2.7, 1.29, -0.75);
+        panelFrame.rotation.x = 0.45;
+        panelFrame.userData.inspectTag = 'energy';
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.04, 1.5), spMat);
+        panel.position.set(0, 0.11, 0);
+        panelFrame.add(panel);
+        const pPole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.25, 18), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.28 }));
         pPole.position.set(-2.7, 0.65, -0.75);
         const sJunc = buildBoxUnit(0.9, 0.24, 0.48, 0x1e293b, 0x0f172a);
         sJunc.position.set(-2.7, 0, -0.15);
         addBananaJack(sJunc, -0.25, 0.14, 0.25, 0xef4444);
         addBananaJack(sJunc, 0.25, 0.14, 0.25, 0x2563eb);
-        appGroup.add(panel, pPole, sJunc);
+        appGroup.add(panelFrame, pPole, sJunc);
         dynamicRefs.solarMat = spMat;
 
-        // Wind Turbine + Junction Box
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.18, 2.7, 16), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 }));
+        // Wind Turbine (tapered mast + nacelle + nose spinner) + Junction Box
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.18, 2.7, 20), new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, roughness: 0.24, clearcoat: 0.5 }));
         tower.position.set(0, 1.35, -1.25);
+        const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.48, 18), new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.2, clearcoat: 0.6 }));
+        nacelle.rotation.x = Math.PI / 2;
+        nacelle.position.set(0, 2.7, -1.22);
+        appGroup.add(nacelle);
         const hub = new THREE.Group();
-        hub.position.set(0, 2.7, -1.0);
+        hub.position.set(0, 2.7, -0.98);
+        const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.24, 18), new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, roughness: 0.2, clearcoat: 0.7 }));
+        noseCone.rotation.x = Math.PI / 2;
+        noseCone.position.z = 0.08;
+        hub.add(noseCone);
         for (let b = 0; b < 3; b++) {
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.35, 0.04), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.35, 0.04), new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.2, clearcoat: 0.6 }));
           blade.position.y = 0.68;
+          blade.rotation.y = 0.18;
           const pivot = new THREE.Group();
           pivot.rotation.z = (b * Math.PI * 2) / 3;
           pivot.add(blade);
@@ -2556,6 +3110,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         dynamicRefs.eddyPendulum = pendulum;
         dynamicRefs.eddyPlateSolid = plateSolid;
         dynamicRefs.eddyPlateSlotted = plateSlotted;
+        pendulum.userData.inspectTag = 'eddy_plate';
         appGroup.add(pendulum);
         addToolLabel(appGroup, 'بندول ألمنيوم (صماء / مشققة)', 0.3, 4.18, 0, { border: 'rgba(56, 189, 248, 0.85)' });
 
@@ -2584,21 +3139,19 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         addToolLabel(psu, 'بطارية 9V DC', 0, 1.72, 0);
         appGroup.add(psu);
 
-        // Knife Switch
-        const sw = buildBoxUnit(1.35, 0.28, 0.8, 0x334155, 0x0f172a);
-        sw.position.set(-1.35, 0, 1.35);
-        addShadowDisc(sw, 1.6, 1.0);
-        addBananaJack(sw, -0.45, 0.16, 0.42, 0xef4444);
-        addBananaJack(sw, 0.45, 0.16, 0.42, 0xef4444);
-        const pivot = new THREE.Group();
-        pivot.position.set(-0.42, 0.45, 0);
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.9 }));
-        blade.position.x = 0.44;
-        pivot.add(blade);
-        sw.add(pivot);
-        dynamicRefs.ohmSwitchLever = pivot;
-        addToolLabel(sw, 'مفتاح كهربائي', 0, 1.02, 0, { scale: 0.82 });
-        appGroup.add(sw);
+        // Realistic Knife Switch — grab/click to open and trigger high-voltage self-EMF flash!
+        const builtIndSw = buildRealisticKnifeSwitch(addBananaJack, {
+          handleColor: st.switchClosed ? 0x10b981 : 0xef4444,
+          interactiveTag: 'ohm_switch',
+        });
+        builtIndSw.group.position.set(-1.35, 0, 1.35);
+        addShadowDisc(builtIndSw.group, 1.7, 1.1);
+        interactiveHandles.push(builtIndSw.hitMesh);
+        dynamicRefs.ohmSwitchLever = builtIndSw.leverPivot;
+        dynamicRefs.switchHandleMat = builtIndSw.handleMat;
+        dynamicRefs.switchLedMat = builtIndSw.indicatorMat;
+        addToolLabel(builtIndSw.group, 'مفتاح (اضغط / اسحب)', 0, 1.12, 0, { scale: 0.82 });
+        appGroup.add(builtIndSw.group);
 
         // Heavy Inductor Coil on Iron Core (Center)
         const indBase = buildBoxUnit(2.4, 0.3, 1.25, 0x1e293b, 0x0f172a);
@@ -2725,6 +3278,8 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         );
         coreRod.rotation.z = Math.PI / 2;
         coreRod.position.set(st.inductorCoreIn ? 0.15 : -2.6, 0.92, 1.15);
+        coreRod.userData.inspectTag = 'inductor_core';
+        coilPlinth.userData.inspectTag = 'inductor_core';
         appGroup.add(coreRod);
         dynamicRefs.acCoreObj = coreRod;
         const coreLbl = addToolLabel(coreRod, 'قلب حديد مطاوع', 0, 0.72, 0, { scale: 0.78 });
@@ -2866,17 +3421,33 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         rail.position.set(0.3, 0.1, 0.35);
         appGroup.add(rail);
 
-        // Monochromatic Light / Laser Source
-        const srcBox = buildBoxUnit(1.3, 0.72, 0.72, 0x0f172a, 0x38bdf8);
+        // Monochromatic Machined Cylindrical He-Ne Laser Source on optical saddle
+        const srcBox = new THREE.Group();
         srcBox.position.set(-2.65, 0.2, 0.35);
-        addBananaJack(srcBox, -0.35, 0.22, -0.38, 0xef4444);
-        addBananaJack(srcBox, 0.35, 0.22, -0.38, 0x2563eb);
+        const srcSaddle = buildBoxUnit(1.15, 0.34, 0.72, 0x0f172a, 0x38bdf8);
+        srcBox.add(srcSaddle);
+        const laserBarrel = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.24, 1.18, 24),
+          new THREE.MeshPhysicalMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.2, clearcoat: 0.65 })
+        );
+        laserBarrel.rotation.z = Math.PI / 2;
+        laserBarrel.position.set(0, 0.68, 0);
+        laserBarrel.castShadow = true;
+        const nozzle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.19, 0.16, 20),
+          new THREE.MeshStandardMaterial({ color: 0xd4a24c, metalness: 0.92, roughness: 0.2 })
+        );
+        nozzle.rotation.z = Math.PI / 2;
+        nozzle.position.set(0.64, 0.68, 0);
+        srcBox.add(laserBarrel, nozzle);
+        addBananaJack(srcBox, -0.35, 0.18, -0.38, 0xef4444);
+        addBananaJack(srcBox, 0.35, 0.18, -0.38, 0x2563eb);
         const lensGlow = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.18, 0.18, 0.12, 20),
+          new THREE.CylinderGeometry(0.11, 0.11, 0.08, 20),
           new THREE.MeshBasicMaterial({ color: 0xef4444 })
         );
         lensGlow.rotation.z = Math.PI / 2;
-        lensGlow.position.set(0.68, 0.55, 0);
+        lensGlow.position.set(0.73, 0.68, 0);
         srcBox.add(lensGlow);
         appGroup.add(srcBox);
         addToolLabel(srcBox, 'مصدر ضوئي أحادي', 0, 1.48, 0, { scale: 0.86 });
@@ -2892,25 +3463,40 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
 
         // Center Optical Element (Slit barrier / Polarizer+Analyzer / Glass plate)
         if (isPolar) {
+          const p1Grp = new THREE.Group();
+          p1Grp.position.set(-0.75, 1.05, 0.35);
           const p1 = new THREE.Mesh(
             new THREE.TorusGeometry(0.62, 0.06, 12, 32),
-            new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.7 })
+            new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.78, roughness: 0.25 })
           );
           p1.rotation.y = Math.PI / 2;
-          p1.position.set(-0.75, 1.05, 0.35);
+          const p1Glass = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.57, 0.57, 0.03, 28),
+            new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35, clearcoat: 1 })
+          );
+          p1Glass.rotation.z = Math.PI / 2;
+          const p1Post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.45, 12), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.85 }));
+          p1Post.position.y = -0.75;
+          p1Grp.add(p1, p1Glass, p1Post);
+
           const p2Grp = new THREE.Group();
           p2Grp.position.set(0.75, 1.05, 0.35);
           const p2Ring = new THREE.Mesh(
             new THREE.TorusGeometry(0.62, 0.06, 12, 32),
-            new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.75 })
+            new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.24 })
           );
           p2Ring.rotation.y = Math.PI / 2;
+          const p2Glass = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.57, 0.57, 0.03, 28),
+            new THREE.MeshPhysicalMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.32, clearcoat: 1 })
+          );
+          p2Glass.rotation.z = Math.PI / 2;
           const axisBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.15, 0.05), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-          p2Grp.add(p2Ring, axisBar);
+          p2Grp.add(p2Ring, p2Glass, axisBar);
           dynamicRefs.opticsAnalyzerGrp = p2Grp;
-          appGroup.add(p1, p2Grp);
-          addToolLabel(appGroup, 'مستقطب', -0.75, 2.05, 0.35, { scale: 0.82 });
-          addToolLabel(appGroup, 'محلّل دوّار θ', 0.75, 2.05, 0.35, { border: 'rgba(250, 204, 21, 0.85)', scale: 0.82 });
+          appGroup.add(p1Grp, p2Grp);
+          addToolLabel(p1Grp, 'مستقطب', 0, 1.0, 0, { scale: 0.82 });
+          addToolLabel(p2Grp, 'محلّل دوّار θ', 0, 1.0, 0, { border: 'rgba(250, 204, 21, 0.85)', scale: 0.82 });
         } else if (isBrewster) {
           const glass = new THREE.Mesh(
             new THREE.BoxGeometry(1.6, 0.25, 1.1),
@@ -3296,13 +3882,19 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       // 22. GRADE 6 CH 9: NUCLEAR DECAY & SHIELDING (ألفا، بيتا، جاما)
       // ────────────────────────────────────────────────
       else if (mode === 'g6_nuclear_lab') {
-        // Lead Source Collimator (left)
-        const srcLead = buildBoxUnit(1.35, 1.15, 1.2, 0x334155, 0x0f172a);
+        // Lead Source Collimator (left) with stepped brass collimator barrel & safety collar
+        const srcLead = buildBoxUnit(1.35, 1.15, 1.2, 0x334155, 0xeab308);
         srcLead.position.set(-3.0, 0, 0);
         addShadowDisc(srcLead, 1.65, 1.45);
-        const coreGlow = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-        coreGlow.position.set(0.68, 0.72, 0);
-        srcLead.add(coreGlow);
+        const colBore = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.3, 0.36, 20),
+          new THREE.MeshStandardMaterial({ color: 0xd4a24c, metalness: 0.9, roughness: 0.22 })
+        );
+        colBore.rotation.z = Math.PI / 2;
+        colBore.position.set(0.66, 0.72, 0);
+        const coreGlow = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        coreGlow.position.set(0.84, 0.72, 0);
+        srcLead.add(colBore, coreGlow);
         addToolLabel(srcLead, 'مصدر مشع (α / β / γ)', 0, 1.62, 0, { border: 'rgba(250, 204, 21, 0.85)' });
         appGroup.add(srcLead);
 
@@ -3316,22 +3908,31 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
           new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.3, roughness: 0.5 })
         );
         shieldMesh.position.set(-0.2, 0.98, 0);
+        shieldMesh.userData.inspectTag = 'nuclear_shield';
+        shStand.userData.inspectTag = 'nuclear_shield';
         appGroup.add(shieldMesh);
         dynamicRefs.radiationShieldObj = shieldMesh;
         addToolLabel(appGroup, 'حاجز امتصاص الإشعاع', -0.2, 2.08, 0, { border: 'rgba(148, 163, 184, 0.85)' });
 
-        // Geiger-Müller Tube Probe & Digital Counter (right)
-        const gmProbe = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.32, 0.32, 1.35, 22),
-          new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.82, roughness: 0.25 })
-        );
-        gmProbe.rotation.z = Math.PI / 2;
-        gmProbe.position.set(1.65, 0.72, 0);
+        // Geiger-Müller Tube Probe & Brass End-Window Grille + Base (right)
         const gmBase = buildBoxUnit(1.15, 0.25, 0.75, 0x1e293b, 0x0f172a);
         gmBase.position.set(1.65, 0, 0);
+        const gmProbe = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.3, 0.32, 1.35, 22),
+          new THREE.MeshPhysicalMaterial({ color: 0x475569, metalness: 0.86, roughness: 0.22, clearcoat: 0.45 })
+        );
+        gmProbe.rotation.z = Math.PI / 2;
+        gmProbe.position.set(0, 0.72, 0);
+        const gmWindow = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.28, 0.08, 22),
+          new THREE.MeshStandardMaterial({ color: 0xd4a24c, metalness: 0.92, roughness: 0.2 })
+        );
+        gmWindow.rotation.z = Math.PI / 2;
+        gmWindow.position.set(-0.7, 0.72, 0);
+        gmBase.add(gmProbe, gmWindow);
         addBananaJack(gmBase, -0.35, 0.14, 0.38, 0xef4444);
         addBananaJack(gmBase, 0.35, 0.14, 0.38, 0x2563eb);
-        appGroup.add(gmProbe, gmBase);
+        appGroup.add(gmBase);
         addToolLabel(gmBase, 'أنبوب غايغر-مولر', 0, 1.35, 0, { scale: 0.85 });
 
         const counterBox = buildBoxUnit(2.1, 1.35, 1.15, 0x1e2d44, 0x0f172a);
@@ -3366,10 +3967,156 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
           dynamicRefs.nuclearParticles.push({ mesh, kind, phase: i / 12 });
         }
       }
+
     };
 
     rebuildSceneRef.current = buildApparatus;
     buildApparatus(simModeRef.current, experimentIdRef.current);
+
+    const getAnchorPosition = (id: string): THREE.Vector3 | null => {
+      const rail = RAIL_POST_POSITIONS[id];
+      if (rail) return new THREE.Vector3(rail.x, rail.y + 0.08, rail.z);
+      const found = extraItemsRef.current.find((it) => it.id === id);
+      if (found) return new THREE.Vector3(found.x, 0.34, found.z);
+      return null;
+    };
+
+    const rebuildExtras = () => {
+      disposeGroupMeshes(extraGroup);
+      disposeGroupMeshes(extraWireGroup);
+      disposeGroupMeshes(extraRailGroup);
+      extraRoots = [];
+      extraWireMeshes = [];
+      extraRailMeshes = [];
+      extraWirePulses = [];
+
+      const curItems = extraItemsRef.current;
+      const curSelected = selectedExtraIdRef.current;
+      const curWireMode = wireModeRef.current;
+      const curWireStart = wireStartIdRef.current;
+
+      curItems.forEach((it) => {
+        const root = buildExtraInstrumentMesh(it.kind, it.on);
+        root.position.set(it.x, 0, it.z);
+        root.rotation.y = it.rotationY;
+        root.userData.extraId = it.id;
+
+        if (it.id === curSelected || (curWireMode && it.id === curWireStart)) {
+          const ringColor = curWireMode && it.id === curWireStart ? 0xf59e0b : 0x38bdf8;
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.56, 0.68, 32),
+            new THREE.MeshBasicMaterial({
+              color: ringColor,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: 0.92,
+              depthWrite: false,
+            })
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = 0.028;
+          root.add(ring);
+        }
+
+        if (curWireMode) {
+          const pin = new THREE.Mesh(
+            new THREE.SphereGeometry(0.11, 14, 14),
+            new THREE.MeshBasicMaterial({
+              color: it.id === curWireStart ? 0xf59e0b : 0x38bdf8,
+            })
+          );
+          pin.position.set(0, 0.95, 0);
+          root.add(pin);
+        }
+
+        extraGroup.add(root);
+        extraRoots.push(root);
+      });
+
+      // Experiment live rail connector posts (+ / − / E) shown in Wire Mode so users can wire unattached parts into any active experiment
+      if (curWireMode) {
+        Object.entries(RAIL_POST_POSITIONS).forEach(([id, info]) => {
+          const postGrp = new THREE.Group();
+          postGrp.position.set(info.x, 0, info.z);
+          postGrp.userData.railId = id;
+
+          const base = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.2, 0.24, 0.08, 18),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.5 })
+          );
+          base.position.y = 0.04;
+
+          const cap = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.13, 0.14, 0.22, 18),
+            new THREE.MeshStandardMaterial({
+              color: info.color,
+              emissive: info.color,
+              emissiveIntensity: curWireStart === id ? 0.9 : 0.35,
+              roughness: 0.3,
+            })
+          );
+          cap.position.y = 0.18;
+          cap.userData.railId = id;
+
+          postGrp.add(base, cap);
+          if (curWireStart === id) {
+            const hl = new THREE.Mesh(
+              new THREE.RingGeometry(0.26, 0.34, 24),
+              new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
+            );
+            hl.rotation.x = -Math.PI / 2;
+            hl.position.y = 0.03;
+            postGrp.add(hl);
+          }
+          extraRailGroup.add(postGrp);
+          extraRailMeshes.push(cap);
+        });
+      }
+
+      // Render user-connected 3D wires with drooping catenary curves and animated current pulses
+      extraWiresRef.current.forEach((w, idx) => {
+        const p1 = getAnchorPosition(w.fromId);
+        const p4 = getAnchorPosition(w.toId);
+        if (!p1 || !p4) return;
+        const midY = Math.max(p1.y, p4.y) + 0.58 + (idx % 3) * 0.18;
+        const lateral = ((idx % 3) - 1) * 0.16;
+        const p2 = new THREE.Vector3(
+          THREE.MathUtils.lerp(p1.x, p4.x, 0.32),
+          midY,
+          THREE.MathUtils.lerp(p1.z, p4.z, 0.32) + lateral
+        );
+        const p3 = new THREE.Vector3(
+          THREE.MathUtils.lerp(p1.x, p4.x, 0.68),
+          midY,
+          THREE.MathUtils.lerp(p1.z, p4.z, 0.68) + lateral
+        );
+        const curve = new THREE.CatmullRomCurve3([p1, p2, p3, p4]);
+        const hexNum = parseInt(w.color.replace('#', ''), 16) || 0xef4444;
+        const geo = new THREE.TubeGeometry(curve, 32, 0.038, 10, false);
+        const mat = new THREE.MeshStandardMaterial({
+          color: hexNum,
+          emissive: hexNum,
+          emissiveIntensity: 0.25,
+          roughness: 0.36,
+          metalness: 0.1,
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.castShadow = true;
+        mesh.userData.wireId = w.id;
+        extraWireGroup.add(mesh);
+        extraWireMeshes.push(mesh);
+
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.056, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0xfde047 })
+        );
+        extraWireGroup.add(dot);
+        extraWirePulses.push({ mesh: dot, curve, phase: (idx * 0.27) % 1 });
+      });
+    };
+
+    rebuildExtrasRef.current = rebuildExtras;
+    rebuildExtras();
 
     // Interactive Dragging of instruments on the table
     const raycaster = new THREE.Raycaster();
@@ -3378,6 +4125,11 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
     const dragOffset = new THREE.Vector3();
     const intersectPt = new THREE.Vector3();
     let draggingObj: THREE.Object3D | null = null;
+    let draggingExtraRoot: THREE.Group | null = null;
+    let draggingExtraId: string | null = null;
+    let extraDragStartX = 0;
+    let extraDragStartZ = 0;
+    let extraDragMoved = false;
 
     const getCanvasPointer = (ev: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -3385,43 +4137,319 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
     };
 
+    let activeHandleType: string | null = null;
+    let pointerStartX = 0;
+    let pointerStartY = 0;
+    let pointerMoved = false;
+    let tapCandidateTag: string | null = null;
+    let tapDownX = 0;
+    let tapDownY = 0;
+    let tapTracking = false;
+    let lastHoverCheck = 0;
+    const verticalPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+
     const onPointerDown = (ev: PointerEvent) => {
-      if (!dragEnabledRef.current || draggableObjects.length === 0) return;
       getCanvasPointer(ev);
       raycaster.setFromCamera(pointer, camera);
+      tapDownX = ev.clientX;
+      tapDownY = ev.clientY;
+      tapTracking = true;
+      tapCandidateTag = null;
+
+      // Priority 0: Wire Mode — connect any extra item or experiment rail post, or remove clicked wire
+      if (wireModeRef.current) {
+        if (extraRailMeshes.length > 0) {
+          const rHits = raycaster.intersectObjects(extraRailMeshes, false);
+          if (rHits.length > 0) {
+            const rid = rHits[0].object.userData.railId as string | undefined;
+            if (rid && onWireAnchorClickRef.current) {
+              onWireAnchorClickRef.current(rid);
+              return;
+            }
+          }
+        }
+        if (extraRoots.length > 0) {
+          const eHits = raycaster.intersectObjects(extraRoots, true);
+          if (eHits.length > 0) {
+            let obj: THREE.Object3D | null = eHits[0].object;
+            while (obj && !obj.userData.extraId) obj = obj.parent;
+            if (obj?.userData.extraId && onWireAnchorClickRef.current) {
+              onWireAnchorClickRef.current(obj.userData.extraId as string);
+              return;
+            }
+          }
+        }
+      }
+
+      // Click on a custom wire removes it cleanly (outside drag)
+      if (!wireModeRef.current && extraWireMeshes.length > 0) {
+        const wHits = raycaster.intersectObjects(extraWireMeshes, false);
+        if (wHits.length > 0) {
+          const wid = wHits[0].object.userData.wireId as string | undefined;
+          if (wid && onRemoveWireRef.current) {
+            onRemoveWireRef.current(wid);
+            return;
+          }
+        }
+      }
+
+      // Priority 0.5: User-spawned free extra instruments — always draggable in XZ by hand/mouse!
+      if (extraRoots.length > 0) {
+        const eHits = raycaster.intersectObjects(extraRoots, true);
+        if (eHits.length > 0) {
+          let obj: THREE.Object3D | null = eHits[0].object;
+          while (obj && !extraRoots.includes(obj as THREE.Group)) obj = obj.parent;
+          if (obj && obj.userData.extraId) {
+            draggingExtraRoot = obj as THREE.Group;
+            draggingExtraId = obj.userData.extraId as string;
+            extraDragStartX = draggingExtraRoot.position.x;
+            extraDragStartZ = draggingExtraRoot.position.z;
+            extraDragMoved = false;
+            controls.enabled = false;
+            raycaster.ray.intersectPlane(dragPlane, intersectPt);
+            dragOffset.copy(draggingExtraRoot.position).sub(intersectPt);
+            renderer.domElement.style.cursor = 'grabbing';
+            renderer.domElement.setPointerCapture?.(ev.pointerId);
+            onSelectExtraRef.current?.(draggingExtraId);
+            return;
+          }
+        }
+      }
+
+      // Priority 1: Always-on direct manipulation of interactive instruments (rod, knife switch, 3-way switch, ground pad, Coulomb charges)
+      if (interactiveHandles.length > 0) {
+        const handleHits = raycaster.intersectObjects(interactiveHandles, false);
+        if (handleHits.length > 0) {
+          const hitObj = handleHits[0].object;
+          const hType = hitObj.userData.interactiveType as string | undefined;
+          if (hType) {
+            activeHandleType = hType;
+            pointerStartX = ev.clientX;
+            pointerStartY = ev.clientY;
+            pointerMoved = false;
+            tapTracking = false;
+            controls.enabled = false;
+            renderer.domElement.style.cursor = 'grabbing';
+            renderer.domElement.setPointerCapture?.(ev.pointerId);
+            return;
+          }
+        }
+      }
+
+      // Record potential guided-apparatus tap target (does NOT block OrbitControls!)
+      if (onInspectApparatusRef.current && appGroup.children.length > 0) {
+        const appHits = raycaster.intersectObjects(appGroup.children, true);
+        for (const h of appHits) {
+          let obj: THREE.Object3D | null = h.object;
+          while (obj && obj !== appGroup) {
+            if (typeof obj.userData.inspectTag === 'string') {
+              tapCandidateTag = obj.userData.inspectTag;
+              break;
+            }
+            obj = obj.parent;
+          }
+          if (tapCandidateTag) break;
+        }
+        if (!tapCandidateTag && appHits.length > 0) {
+          tapCandidateTag = 'default';
+        }
+      }
+
+      // Priority 2: Optional whole-unit drag only when explicitly toggled on (RC visual mode)
+      if (!dragEnabledRef.current || draggableObjects.length === 0) return;
       const hits = raycaster.intersectObjects(draggableObjects, true);
       if (hits.length > 0) {
         let obj: THREE.Object3D | null = hits[0].object;
         while (obj && !draggableObjects.includes(obj)) obj = obj.parent;
         if (obj) {
           draggingObj = obj;
+          tapTracking = false;
           controls.enabled = false;
           raycaster.ray.intersectPlane(dragPlane, intersectPt);
           dragOffset.copy(draggingObj.position).sub(intersectPt);
+          renderer.domElement.style.cursor = 'grabbing';
         }
       }
     };
 
     const onPointerMove = (ev: PointerEvent) => {
-      if (!draggingObj) return;
-      getCanvasPointer(ev);
-      raycaster.setFromCamera(pointer, camera);
-      if (raycaster.ray.intersectPlane(dragPlane, intersectPt)) {
-        draggingObj.position.x = THREE.MathUtils.clamp(intersectPt.x + dragOffset.x, -4.4, 4.4);
-        draggingObj.position.z = THREE.MathUtils.clamp(intersectPt.z + dragOffset.z, -2.3, 2.3);
+      // Smooth continuous XZ dragging for any user-spawned extra instrument
+      if (draggingExtraRoot && draggingExtraId) {
+        getCanvasPointer(ev);
+        raycaster.setFromCamera(pointer, camera);
+        if (raycaster.ray.intersectPlane(dragPlane, intersectPt)) {
+          const nx = THREE.MathUtils.clamp(intersectPt.x + dragOffset.x, -4.9, 4.9);
+          const nz = THREE.MathUtils.clamp(intersectPt.z + dragOffset.z, -2.75, 2.75);
+          if (Math.hypot(nx - extraDragStartX, nz - extraDragStartZ) > 0.08) {
+            extraDragMoved = true;
+          }
+          draggingExtraRoot.position.x = nx;
+          draggingExtraRoot.position.z = nz;
+        }
+        return;
+      }
+
+      // Active direct manipulation of a 3D instrument handle
+      if (activeHandleType) {
+        const dx = ev.clientX - pointerStartX;
+        const dy = ev.clientY - pointerStartY;
+        if (Math.hypot(dx, dy) > 6) pointerMoved = true;
+
+        const emit = onDirectStateChangeRef.current;
+        const mode = simModeRef.current;
+
+        if (activeHandleType === 'charging_rod' && emit) {
+          getCanvasPointer(ev);
+          raycaster.setFromCamera(pointer, camera);
+          if (raycaster.ray.intersectPlane(verticalPlane, intersectPt)) {
+            const prog =
+              mode === 'electroscope_lab'
+                ? THREE.MathUtils.clamp((intersectPt.x + 2.2) / 2.05, 0, 1)
+                : THREE.MathUtils.clamp((intersectPt.x + 2.3) / 1.15, 0, 1);
+            emit({ chargeProgress: prog });
+          }
+          return;
+        }
+
+        if (activeHandleType === 'coulomb_charge' && emit) {
+          getCanvasPointer(ev);
+          raycaster.setFromCamera(pointer, camera);
+          if (raycaster.ray.intersectPlane(verticalPlane, intersectPt)) {
+            const half = THREE.MathUtils.clamp(Math.abs(intersectPt.x), 0.85, 3.3);
+            const nextDist = Math.round(THREE.MathUtils.clamp((half / 3.0) * 30, 4, 30));
+            emit({ distanceCm: nextDist });
+          }
+          return;
+        }
+
+        if (activeHandleType === 'ohm_switch' && emit && Math.abs(dy) > 16) {
+          // Drag down/right closes switch; drag up/left opens switch
+          emit({ switchClosed: dy > 0 });
+          pointerStartY = ev.clientY;
+          pointerMoved = true;
+          return;
+        }
+
+        if (activeHandleType === 'oersted_switch' && emit && Math.abs(dy) > 16) {
+          emit({ emCurrentA: dy > 0 ? Math.max(2.5, simStateRef.current.emCurrentA || 2.5) : 0 });
+          pointerStartY = ev.clientY;
+          pointerMoved = true;
+          return;
+        }
+
+        if (activeHandleType === 'rc_switch' && emit && Math.abs(dx) > 26) {
+          const cur = simStateRef.current.rcSwitch;
+          const next: LabSimState['rcSwitch'] =
+            dx < 0
+              ? cur === 'discharge' ? 'off' : 'charge'
+              : cur === 'charge' ? 'off' : 'discharge';
+          emit({ rcSwitch: next });
+          pointerStartX = ev.clientX;
+          pointerMoved = true;
+          return;
+        }
+        return;
+      }
+
+      if (draggingObj) {
+        getCanvasPointer(ev);
+        raycaster.setFromCamera(pointer, camera);
+        if (raycaster.ray.intersectPlane(dragPlane, intersectPt)) {
+          draggingObj.position.x = THREE.MathUtils.clamp(intersectPt.x + dragOffset.x, -4.4, 4.4);
+          draggingObj.position.z = THREE.MathUtils.clamp(intersectPt.z + dragOffset.z, -2.3, 2.3);
+        }
+        return;
+      }
+
+      // Throttled hover cursor feedback on interactive 3D handles & extra instruments
+      const now = performance.now();
+      if (now - lastHoverCheck > 60) {
+        lastHoverCheck = now;
+        getCanvasPointer(ev);
+        raycaster.setFromCamera(pointer, camera);
+        const hitHandle =
+          interactiveHandles.length > 0 && raycaster.intersectObjects(interactiveHandles, false).length > 0;
+        const hitExtra = extraRoots.length > 0 && raycaster.intersectObjects(extraRoots, true).length > 0;
+        const hitApparatus =
+          dragEnabledRef.current &&
+          draggableObjects.length > 0 &&
+          raycaster.intersectObjects(draggableObjects, true).length > 0;
+        const hitWire = !wireModeRef.current && extraWireMeshes.length > 0 && raycaster.intersectObjects(extraWireMeshes, false).length > 0;
+        renderer.domElement.style.cursor = hitHandle || hitExtra || hitApparatus || hitWire ? 'grab' : 'default';
       }
     };
 
-    const onPointerUp = () => {
+    const onPointerUp = (ev: PointerEvent) => {
+      if (draggingExtraRoot && draggingExtraId) {
+        const id = draggingExtraId;
+        const nx = draggingExtraRoot.position.x;
+        const nz = draggingExtraRoot.position.z;
+        const moved = extraDragMoved;
+        draggingExtraRoot = null;
+        draggingExtraId = null;
+        controls.enabled = true;
+        renderer.domElement.releasePointerCapture?.(ev.pointerId);
+        renderer.domElement.style.cursor = 'default';
+        if (moved) {
+          onUpdateExtraRef.current?.(id, { x: nx, z: nz });
+        } else {
+          const item = extraItemsRef.current.find((i) => i.id === id);
+          const meta = item ? EXTRA_INSTRUMENT_LIST.find((m) => m.kind === item.kind) : undefined;
+          if (item && meta?.toggleable) {
+            onUpdateExtraRef.current?.(id, { on: !item.on });
+          } else if (item && (item.kind === 'glass_rod' || item.kind === 'plastic_rod')) {
+            onUpdateExtraRef.current?.(id, {
+              kind: item.kind === 'glass_rod' ? 'plastic_rod' : 'glass_rod',
+            });
+          }
+        }
+        return;
+      }
+
+      if (activeHandleType) {
+        const emit = onDirectStateChangeRef.current;
+        const st = simStateRef.current;
+        // Quick tap/click toggles state cleanly on switches, ground pads, and charging rod polarity!
+        if (!pointerMoved && emit) {
+          if (activeHandleType === 'ohm_switch') {
+            emit({ switchClosed: !st.switchClosed });
+          } else if (activeHandleType === 'oersted_switch') {
+            emit({ emCurrentA: st.emCurrentA > 0 ? 0 : 2.5 });
+          } else if (activeHandleType === 'rc_switch') {
+            const next: LabSimState['rcSwitch'] =
+              st.rcSwitch === 'off' ? 'charge' : st.rcSwitch === 'charge' ? 'discharge' : 'off';
+            emit({ rcSwitch: next });
+          } else if (activeHandleType === 'ground_toggle') {
+            emit({ grounded: !st.grounded });
+          } else if (activeHandleType === 'charging_rod') {
+            emit({ rodPolarity: st.rodPolarity === 'positive' ? 'negative' : 'positive' });
+          }
+        }
+        renderer.domElement.releasePointerCapture?.(ev.pointerId);
+        activeHandleType = null;
+        controls.enabled = true;
+        renderer.domElement.style.cursor = 'default';
+      }
       if (draggingObj) {
         draggingObj = null;
         controls.enabled = true;
+        renderer.domElement.releasePointerCapture?.(ev.pointerId);
+        renderer.domElement.style.cursor = 'default';
+      }
+      if (tapTracking) {
+        tapTracking = false;
+        if (Math.hypot(ev.clientX - tapDownX, ev.clientY - tapDownY) < 6) {
+          onInspectApparatusRef.current?.(tapCandidateTag);
+        }
+        tapCandidateTag = null;
       }
     };
 
+    renderer.domElement.style.touchAction = 'none';
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
 
     // Resize observer
     const onResize = () => {
@@ -3478,18 +4506,55 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
 
       controls.update();
 
-      // Precompute shared Grade 6 metrics for screens & electron flow
-      const acIndL = st.inductorCoreIn ? 0.35 : 0.04;
-      const acXl = 2 * Math.PI * Math.max(10, st.acFreqHz) * acIndL;
-      const acIL = st.isRunning ? 12 / Math.max(0.5, acXl) : 0;
+      // Precompute curriculum physics kernels in real time
+      const ohmsRes = simulateOhmsLawCircuit(
+        st.circuitMode,
+        st.circuitVoltage,
+        st.r1Ohm,
+        st.r2Ohm,
+        st.switchClosed,
+        st.wrongAmmeterParallel
+      );
 
-      const ePhEv = 1240 / Math.max(180, st.opticsWavelengthNm);
+      const acIndL = st.inductorCoreIn ? 0.35 : 0.04;
+      const acImp = calculateAcImpedance({
+        voltageRms: st.isRunning ? 12 : 0,
+        freqHz: Math.max(10, st.acFreqHz),
+        resistanceOhm: 0.5,
+        inductanceH: acIndL,
+        capacitanceF: 0,
+      });
+      const acXl = acImp.xlOhm;
+      const acIL = st.isRunning ? acImp.currentRmsA : 0;
+
+      const trRes = calculateTransformerRealtime(
+        st.trV1,
+        st.trN1,
+        st.trN2,
+        st.trEfficiency,
+        st.trSourceType === 'ac',
+        100
+      );
+
+      const genRes = calculateFaradayInduction({
+        turnsN: 120,
+        deltaFluxWb: 0,
+        deltaTSec: 0.05,
+        coilAreaM2: 0.015,
+        magneticFieldT: 0.45,
+        rpm: st.isRunning ? st.genSpeedRpm : 0,
+      });
+
       const workFuncEv = 2.2;
-      const kMaxEv = Math.max(0, ePhEv - workFuncEv);
-      const photoCurrentUa =
-        st.isRunning && ePhEv > workFuncEv && st.stoppingVoltage < kMaxEv
-          ? (kMaxEv - st.stoppingVoltage) * (st.sunIntensity / 100) * 42
-          : 0;
+      const peRes = calculatePhotoelectricRealtime(
+        st.opticsWavelengthNm,
+        st.stoppingVoltage,
+        st.sunIntensity,
+        workFuncEv
+      );
+      const ePhEv = peRes.photonEnergyEv;
+      const kMaxEv = peRes.kMaxEv;
+      const photoCurrentUa = st.isRunning ? peRes.photocurrentUa : 0;
 
       const diodeMa = st.isRunning ? (st.diodeBias === 'forward' ? 24.5 : 0.0) : 0;
       const icMa = st.isRunning ? (st.transistorIbUa * 80) / 1000 : 0;
@@ -3554,25 +4619,25 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
           if (mode === 'circuit_rc_visual') {
             drawDigitalScreen(s.ctx, s.texture, 'DC VOLTMETER', `${st.rcVc.toFixed(2)} V`, `I = ${st.rcCurrentMa.toFixed(1)} mA`, '#38bdf8');
           } else {
-            const vRead = st.switchClosed ? st.circuitVoltage : 0;
-            drawDigitalScreen(s.ctx, s.texture, 'VOLTMETER', `${vRead.toFixed(2)} V`, 'PARALLEL', '#38bdf8');
+            const vRead = st.switchClosed
+              ? st.circuitMode === 'series'
+                ? ohmsRes.vDrop1V
+                : st.circuitVoltage
+              : 0;
+            const sub =
+              st.circuitMode === 'series' && st.switchClosed
+                ? `V₁=${ohmsRes.vDrop1V.toFixed(1)} · V₂=${ohmsRes.vDrop2V.toFixed(1)}`
+                : 'PARALLEL';
+            drawDigitalScreen(s.ctx, s.texture, 'VOLTMETER', `${vRead.toFixed(2)} V`, sub, '#38bdf8');
           }
         } else if (s.kind === 'ammeter') {
-          const req =
-            st.circuitMode === 'series'
-              ? st.r1Ohm + st.r2Ohm
-              : st.circuitMode === 'parallel'
-                ? 1 / (1 / Math.max(0.1, st.r1Ohm) + 1 / Math.max(0.1, st.r2Ohm))
-                : st.circuitMode === 'short'
-                  ? 0.2
-                  : st.r1Ohm;
-          const cur = st.switchClosed ? st.circuitVoltage / Math.max(0.1, req) : 0;
+          const cur = ohmsRes.totalCurrentA;
           drawDigitalScreen(
             s.ctx,
             s.texture,
             st.wrongAmmeterParallel ? 'خطأ توصيل!' : 'AMMETER',
             `${cur.toFixed(2)} A`,
-            st.wrongAmmeterParallel ? 'SHORT RISK' : 'SERIES',
+            st.wrongAmmeterParallel ? 'SHORT RISK' : `Req=${ohmsRes.reqOhm.toFixed(1)}Ω`,
             st.wrongAmmeterParallel ? '#ef4444' : '#fbbf24'
           );
         } else if (s.kind === 'galv') {
@@ -3608,13 +4673,13 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
             );
           }
         } else if (s.kind === 'tr_out') {
-          const v2 = st.trSourceType === 'ac' ? (st.trV1 * st.trN2) / Math.max(1, st.trN1) : 0;
+          const v2 = trRes.v2;
           drawDigitalScreen(
             s.ctx,
             s.texture,
             st.trSourceType === 'ac' ? 'SECONDARY (AC)' : 'DC لا يعمل',
             `${v2.toFixed(1)} V`,
-            st.trSourceType === 'ac' ? `N2/N1 = ${(st.trN2 / Math.max(1, st.trN1)).toFixed(2)}` : 'NO FLUX CHANGE',
+            st.trSourceType === 'ac' ? `η=${st.trEfficiency}% · I₂=${trRes.i2.toFixed(2)}A` : 'NO FLUX CHANGE',
             st.trSourceType === 'ac' ? '#38bdf8' : '#ef4444'
           );
         } else if (s.kind === 'energy_out') {
@@ -3681,12 +4746,24 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         dynamicRefs.switchLever.rotation.z = THREE.MathUtils.damp(dynamicRefs.switchLever.rotation.z, targetAngle, 9, dt);
       }
       if (dynamicRefs.ohmSwitchLever) {
-        const targetZ = st.switchClosed ? 0 : 0.65;
-        dynamicRefs.ohmSwitchLever.rotation.z = THREE.MathUtils.damp(dynamicRefs.ohmSwitchLever.rotation.z, targetZ, 10, dt);
+        const targetZ = st.switchClosed ? 0 : 0.72;
+        dynamicRefs.ohmSwitchLever.rotation.z = THREE.MathUtils.damp(dynamicRefs.ohmSwitchLever.rotation.z, targetZ, 11, dt);
+        const col = st.switchClosed ? 0x10b981 : 0xef4444;
+        dynamicRefs.switchHandleMat?.color.setHex(col);
+        if (dynamicRefs.switchLedMat) {
+          dynamicRefs.switchLedMat.color.setHex(col);
+          dynamicRefs.switchLedMat.emissive.setHex(col);
+        }
       }
       if (dynamicRefs.oerstedSwitchLever) {
-        const targetZ = st.emCurrentA > 0 ? 0 : 0.65;
-        dynamicRefs.oerstedSwitchLever.rotation.z = THREE.MathUtils.damp(dynamicRefs.oerstedSwitchLever.rotation.z, targetZ, 10, dt);
+        const targetZ = st.emCurrentA > 0 ? 0 : 0.72;
+        dynamicRefs.oerstedSwitchLever.rotation.z = THREE.MathUtils.damp(dynamicRefs.oerstedSwitchLever.rotation.z, targetZ, 11, dt);
+        const col = st.emCurrentA > 0 ? 0x10b981 : 0xef4444;
+        dynamicRefs.oerstedHandleMat?.color.setHex(col);
+        if (dynamicRefs.oerstedLedMat) {
+          dynamicRefs.oerstedLedMat.color.setHex(col);
+          dynamicRefs.oerstedLedMat.emissive.setHex(col);
+        }
       }
 
       if (dynamicRefs.electronFlow) {
@@ -3694,15 +4771,7 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         if (mode === 'circuit_rc_visual') {
           speedScale = st.rcSwitch === 'off' ? 0 : THREE.MathUtils.clamp(st.rcCurrentMa * 0.65, -2.5, 2.5);
         } else if (mode === 'circuit_ohms_law') {
-          const req =
-            st.circuitMode === 'series'
-              ? st.r1Ohm + st.r2Ohm
-              : st.circuitMode === 'parallel'
-                ? 1 / (1 / Math.max(0.1, st.r1Ohm) + 1 / Math.max(0.1, st.r2Ohm))
-                : st.circuitMode === 'short'
-                  ? 0.2
-                  : st.r1Ohm;
-          const liveI = st.switchClosed ? st.circuitVoltage / Math.max(0.1, req) : 0;
+          const liveI = ohmsRes.totalCurrentA;
           speedScale = liveI > 0.01 ? THREE.MathUtils.clamp(liveI * 0.55, 0.18, 3.2) : 0;
         } else if (mode === 'battery_lemon_cell') {
           speedScale = st.isRunning ? 0.85 * st.acidConcentration : 0;
@@ -3771,14 +4840,64 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         });
       }
 
+      // Sync realistic glass vs amber ebonite charging rod PBR appearance
+      if (dynamicRefs.rodMat && dynamicRefs.rodChargeRingMat && dynamicRefs.rodClothMat) {
+        const isGlass = st.rodPolarity === 'positive';
+        dynamicRefs.rodMat.color.setHex(isGlass ? 0xcbeafe : 0xd99b26);
+        dynamicRefs.rodMat.emissive.setHex(isGlass ? 0xef4444 : 0x0284c7);
+        dynamicRefs.rodMat.roughness = isGlass ? 0.08 : 0.32;
+        dynamicRefs.rodMat.transparent = isGlass;
+        dynamicRefs.rodMat.opacity = isGlass ? 0.82 : 1.0;
+        dynamicRefs.rodChargeRingMat.color.setHex(isGlass ? 0xef4444 : 0x38bdf8);
+        dynamicRefs.rodChargeRingMat.emissive.setHex(isGlass ? 0xef4444 : 0x38bdf8);
+        dynamicRefs.rodClothMat.color.setHex(isGlass ? 0xbe123c : 0x7c2d12);
+      }
+
       if (mode === 'electrostatics_charging' && dynamicRefs.rodObj && dynamicRefs.chargeDots) {
         const targetX = -2.3 + st.chargeProgress * 1.15;
-        dynamicRefs.rodObj.position.x = THREE.MathUtils.damp(dynamicRefs.rodObj.position.x, targetX, 6, dt);
+        dynamicRefs.rodObj.position.x = THREE.MathUtils.damp(dynamicRefs.rodObj.position.x, targetX, 12, dt);
         if (dynamicRefs.groundWire) dynamicRefs.groundWire.visible = st.grounded;
+
+        const SPHERE_CX = 0.9;
+        const SPHERE_CY = 2.16;
+        const SPHERE_CZ = 0;
+        const SURFACE_DOT_R = 0.912;
+        const SURFACE_BADGE_R = 0.995;
+        const t = st.chargeMethod === 'induction' ? THREE.MathUtils.clamp(st.chargeProgress, 0, 1) : 0;
+        const dirTmp = new THREE.Vector3();
+
         dynamicRefs.chargeDots.forEach((cd) => {
-          const shift = st.chargeProgress * 0.45 * (cd.type === 'p' ? -1 : 1) * (st.rodPolarity === 'negative' ? 1 : -1);
-          cd.mesh.position.x = cd.basePos.x + (st.chargeMethod === 'induction' ? shift : 0);
-          cd.mesh.visible = !(st.grounded && cd.type === (st.rodPolarity === 'negative' ? 'e' : 'p') && st.chargeProgress > 0.5);
+          // Determine attracted hemisphere (−X near rod) vs repelled hemisphere (+X far from rod)
+          const attractedToRod =
+            (st.rodPolarity === 'negative' && cd.type === 'p') ||
+            (st.rodPolarity === 'positive' && cd.type === 'e');
+          const targetDir = attractedToRod ? cd.poleLeftDir : cd.poleRightDir;
+
+          // Smoothly glide strictly along the spherical surface (normalize() prevents ANY floating or clipping!)
+          dirTmp.lerpVectors(cd.restDir, targetDir, t).normalize();
+
+          cd.dot.position.set(
+            SPHERE_CX + dirTmp.x * SURFACE_DOT_R,
+            SPHERE_CY + dirTmp.y * SURFACE_DOT_R,
+            SPHERE_CZ + dirTmp.z * SURFACE_DOT_R
+          );
+          cd.mesh.position.set(
+            SPHERE_CX + dirTmp.x * SURFACE_BADGE_R,
+            SPHERE_CY + dirTmp.y * SURFACE_BADGE_R,
+            SPHERE_CZ + dirTmp.z * SURFACE_BADGE_R
+          );
+
+          const isDrained =
+            st.grounded &&
+            cd.type === (st.rodPolarity === 'negative' ? 'e' : 'p') &&
+            st.chargeProgress > 0.5;
+          const isNeutralExcess =
+            st.chargeMethod === 'contact' &&
+            st.chargeProgress > 0.5 &&
+            cd.type !== (st.rodPolarity === 'negative' ? 'e' : 'p');
+          const vis = !isDrained && !isNeutralExcess;
+          cd.mesh.visible = vis;
+          cd.dot.visible = vis;
         });
       }
 
@@ -3786,7 +4905,8 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         const rodY = 4.2 - st.chargeProgress * 0.85;
         const rodX = -2.2 + st.chargeProgress * 2.05;
         if (dynamicRefs.rodObj) {
-          dynamicRefs.rodObj.position.set(rodX, rodY, 0);
+          dynamicRefs.rodObj.position.x = THREE.MathUtils.damp(dynamicRefs.rodObj.position.x, rodX, 12, dt);
+          dynamicRefs.rodObj.position.y = THREE.MathUtils.damp(dynamicRefs.rodObj.position.y, rodY, 12, dt);
         }
         if (dynamicRefs.groundWire) dynamicRefs.groundWire.visible = st.grounded;
         let spread = 0.04;
@@ -3803,8 +4923,9 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         const half = THREE.MathUtils.clamp((st.distanceCm / 30) * 3.0, 0.85, 3.3);
         dynamicRefs.q1Obj.position.x = -half;
         dynamicRefs.q2Obj.position.x = half;
-        const repel = st.q1Uc * st.q2Uc >= 0;
-        const mag = (9e9 * Math.abs(st.q1Uc * 1e-6) * Math.abs(st.q2Uc * 1e-6)) / Math.pow(st.distanceCm / 100, 2);
+        const cRes = calculateCoulombForce(st.q1Uc, st.q2Uc, st.distanceCm);
+        const repel = cRes.repulsive;
+        const mag = cRes.forceN;
         const arrowLen = THREE.MathUtils.clamp(Math.log10(mag + 1) * 0.65, 0.35, 1.9);
         if (dynamicRefs.forceArrow1 && dynamicRefs.forceArrow2) {
           dynamicRefs.forceArrow1.position.set(-half, 1.75, 0);
@@ -3896,24 +5017,53 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         if (dynamicRefs.wiresShort) dynamicRefs.wiresShort.visible = st.circuitMode === 'short';
         if (dynamicRefs.wrongAmmJumper) dynamicRefs.wrongAmmJumper.visible = st.wrongAmmeterParallel;
 
-        const req =
-          st.circuitMode === 'series'
-            ? st.r1Ohm + st.r2Ohm
-            : st.circuitMode === 'parallel'
-              ? 1 / (1 / Math.max(0.1, st.r1Ohm) + 1 / Math.max(0.1, st.r2Ohm))
-              : st.circuitMode === 'short'
-                ? 0.2
-                : st.r1Ohm;
-        const liveI = st.switchClosed ? st.circuitVoltage / Math.max(0.1, req) : 0;
-        const powerFactor = st.switchClosed ? THREE.MathUtils.clamp(liveI / 1.5, 0.12, 2.2) : 0;
+        const liveI = ohmsRes.totalCurrentA;
+        const b1Factor = st.switchClosed ? THREE.MathUtils.clamp(ohmsRes.branch1CurrentA / 1.5, 0.12, 2.2) : 0;
+        const b2Factor = st.switchClosed ? THREE.MathUtils.clamp((ohmsRes.branch2CurrentA || liveI) / 1.5, 0.12, 2.2) : 0;
         const b1Int =
-          !st.switchClosed ? 0 : st.circuitMode === 'short' ? 0 : st.circuitMode === 'series' ? powerFactor * 0.9 : powerFactor * 1.45;
+          !st.switchClosed || st.wrongAmmeterParallel ? 0 : st.circuitMode === 'short' ? 0 : st.circuitMode === 'series' ? b1Factor * 0.9 : b1Factor * 1.45;
         const b2Int =
-          !st.switchClosed ? 0 : st.circuitMode === 'single' ? 0 : st.circuitMode === 'short' ? powerFactor * 2.3 : st.circuitMode === 'series' ? powerFactor * 0.9 : powerFactor * 1.45;
-        dynamicRefs.bulbGlow1.emissiveIntensity = b1Int;
-        dynamicRefs.bulbGlow2.emissiveIntensity = b2Int;
-        if (dynamicRefs.bulbLight1) dynamicRefs.bulbLight1.intensity = b1Int * 1.5;
-        if (dynamicRefs.bulbLight2) dynamicRefs.bulbLight2.intensity = b2Int * 1.5;
+          !st.switchClosed || st.wrongAmmeterParallel ? 0 : st.circuitMode === 'single' ? 0 : st.circuitMode === 'short' ? b2Factor * 2.3 : st.circuitMode === 'series' ? b2Factor * 0.9 : b2Factor * 1.45;
+        const b1On = b1Int > 0.04;
+        const b2On = b2Int > 0.04;
+        dynamicRefs.bulbGlow1.color.setHex(b1On ? 0xffffff : 0x334155);
+        dynamicRefs.bulbGlow1.emissiveIntensity = b1On ? Math.max(2.0, b1Int * 2.6) : 0;
+        dynamicRefs.bulbGlow2.color.setHex(b2On ? 0xffffff : 0x334155);
+        dynamicRefs.bulbGlow2.emissiveIntensity = b2On ? Math.max(2.0, b2Int * 2.6) : 0;
+        if (dynamicRefs.bulbGlass1) {
+          dynamicRefs.bulbGlass1.color.setHex(b1On ? 0xfef08a : 0xcbd5e1);
+          dynamicRefs.bulbGlass1.emissiveIntensity = b1On ? Math.min(2.6, 1.3 + b1Int * 0.85) : 0;
+          dynamicRefs.bulbGlass1.opacity = b1On ? Math.min(0.92, 0.72 + b1Int * 0.14) : 0.34;
+        }
+        if (dynamicRefs.bulbGlass2) {
+          dynamicRefs.bulbGlass2.color.setHex(b2On ? 0xfef08a : 0xcbd5e1);
+          dynamicRefs.bulbGlass2.emissiveIntensity = b2On ? Math.min(2.6, 1.3 + b2Int * 0.85) : 0;
+          dynamicRefs.bulbGlass2.opacity = b2On ? Math.min(0.92, 0.72 + b2Int * 0.14) : 0.34;
+        }
+        if (dynamicRefs.bulbHalo1 && dynamicRefs.bulbHaloMat1) {
+          dynamicRefs.bulbHalo1.visible = b1On;
+          const s1 = 2.0 + Math.min(1.1, b1Int * 0.55);
+          dynamicRefs.bulbHalo1.scale.set(s1, s1, 1);
+          dynamicRefs.bulbHaloMat1.opacity = b1On ? Math.min(0.95, 0.62 + b1Int * 0.22) : 0;
+        }
+        if (dynamicRefs.bulbHalo2 && dynamicRefs.bulbHaloMat2) {
+          dynamicRefs.bulbHalo2.visible = b2On;
+          const s2 = 2.0 + Math.min(1.1, b2Int * 0.55);
+          dynamicRefs.bulbHalo2.scale.set(s2, s2, 1);
+          dynamicRefs.bulbHaloMat2.opacity = b2On ? Math.min(0.95, 0.62 + b2Int * 0.22) : 0;
+        }
+        if (dynamicRefs.bulbPool1 && dynamicRefs.bulbPoolMat1) {
+          dynamicRefs.bulbPool1.visible = b1On;
+          dynamicRefs.bulbPoolMat1.opacity = b1On ? Math.min(0.88, 0.45 + b1Int * 0.28) : 0;
+        }
+        if (dynamicRefs.bulbPool2 && dynamicRefs.bulbPoolMat2) {
+          dynamicRefs.bulbPool2.visible = b2On;
+          dynamicRefs.bulbPoolMat2.opacity = b2On ? Math.min(0.88, 0.45 + b2Int * 0.28) : 0;
+        }
+        if (dynamicRefs.bulbRingMat1) dynamicRefs.bulbRingMat1.color.setHex(b1On ? 0xfacc15 : 0x475569);
+        if (dynamicRefs.bulbRingMat2) dynamicRefs.bulbRingMat2.color.setHex(b2On ? 0xfacc15 : 0x475569);
+        if (dynamicRefs.bulbLight1) dynamicRefs.bulbLight1.intensity = b1On ? Math.max(2.2, b1Int * 3.8) : 0;
+        if (dynamicRefs.bulbLight2) dynamicRefs.bulbLight2.intensity = b2On ? Math.max(2.2, b2Int * 3.8) : 0;
         if (dynamicRefs.shortLabel) dynamicRefs.shortLabel.visible = st.circuitMode === 'short';
       }
 
@@ -3926,8 +5076,12 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
           (st.mainsAppliances.lamp ? 100 : 0) +
           (st.mainsAppliances.fan ? 200 : 0);
         const glow = !st.fuseBlown && totalP > 0 ? THREE.MathUtils.clamp(totalP / 1200, 0.35, 1.8) : 0;
-        if (dynamicRefs.bulbGlow1) dynamicRefs.bulbGlow1.emissiveIntensity = glow;
-        if (dynamicRefs.bulbLight1) dynamicRefs.bulbLight1.intensity = glow * 1.4;
+        const glowOn = glow > 0.04;
+        if (dynamicRefs.bulbGlow1) {
+          dynamicRefs.bulbGlow1.color.setHex(glowOn ? 0xfef08a : 0x475569);
+          dynamicRefs.bulbGlow1.emissiveIntensity = glowOn ? Math.max(1.8, glow * 2.2) : 0;
+        }
+        if (dynamicRefs.bulbLight1) dynamicRefs.bulbLight1.intensity = glowOn ? Math.max(1.8, glow * 2.8) : 0;
       }
 
       if (mode === 'electromagnetism_oersted' && dynamicRefs.compassNeedle && dynamicRefs.fieldLinesGrp) {
@@ -3944,16 +5098,16 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         dynamicRefs.rotorCoil.rotation.z += dt * spd;
         if (dynamicRefs.oscCanvas) {
           const { ctx, texture } = dynamicRefs.oscCanvas;
-          ctx.fillStyle = '#071422';
+          ctx.fillStyle = '#0f0b05';
           ctx.fillRect(0, 0, 400, 220);
-          ctx.strokeStyle = 'rgba(56,189,248,0.22)';
+          ctx.strokeStyle = 'rgba(250,204,21,0.24)';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(0, 110);
           ctx.lineTo(400, 110);
           ctx.stroke();
 
-          ctx.strokeStyle = st.genType === 'ac' ? '#38bdf8' : '#34d399';
+          ctx.strokeStyle = st.genType === 'ac' ? '#facc15' : '#34d399';
           ctx.lineWidth = 4;
           ctx.beginPath();
           for (let x = 0; x <= 400; x += 6) {
@@ -3966,20 +5120,25 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
           }
           ctx.stroke();
           ctx.fillStyle = '#e2e8f0';
-          ctx.font = 'bold 20px monospace';
-          ctx.fillText(st.genType === 'ac' ? 'AC SINE WAVE' : 'DC PULSATING', 20, 30);
+          ctx.font = 'bold 19px monospace';
+          ctx.fillText(
+            `${st.genType === 'ac' ? 'AC' : 'DC'} εmax=${genRes.generatorPeakEmfV.toFixed(1)}V · ${genRes.freqHz.toFixed(1)}Hz`,
+            18,
+            30
+          );
           texture.needsUpdate = true;
         }
       }
 
       if (mode === 'transformer_lab' && dynamicRefs.fluxRing && dynamicRefs.bulbGlow1) {
-        const active = st.trSourceType === 'ac' && st.isRunning;
+        const active = st.trSourceType === 'ac' && st.isRunning && trRes.v2 > 0;
         dynamicRefs.fluxRing.visible = active;
         if (active) {
           (dynamicRefs.fluxRing.material as THREE.MeshBasicMaterial).opacity = 0.2 + Math.abs(Math.sin(elapsed * 6)) * 0.45;
-          const v2 = (st.trV1 * st.trN2) / Math.max(1, st.trN1);
-          dynamicRefs.bulbGlow1.emissiveIntensity = THREE.MathUtils.clamp(v2 / 220, 0.2, 1.9);
+          dynamicRefs.bulbGlow1.color.setHex(0xfef08a);
+          dynamicRefs.bulbGlow1.emissiveIntensity = THREE.MathUtils.clamp(trRes.v2 / 140, 1.4, 3.0);
         } else {
+          dynamicRefs.bulbGlow1.color.setHex(0x475569);
           dynamicRefs.bulbGlow1.emissiveIntensity = 0;
         }
       }
@@ -4001,8 +5160,12 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
                 ? THREE.MathUtils.clamp(st.windSpeedMs / 8, 0.5, 1.8)
                 : 0.1
               : THREE.MathUtils.clamp((st.waterHeadM / 100) * 1.7, 0.2, 1.8);
-        if (dynamicRefs.bulbGlow1) dynamicRefs.bulbGlow1.emissiveIntensity = st.isRunning ? ePower : 0;
-        if (dynamicRefs.bulbLight1) dynamicRefs.bulbLight1.intensity = st.isRunning ? ePower * 1.4 : 0;
+        const eOn = st.isRunning && ePower > 0.05;
+        if (dynamicRefs.bulbGlow1) {
+          dynamicRefs.bulbGlow1.color.setHex(eOn ? 0xfef08a : 0x475569);
+          dynamicRefs.bulbGlow1.emissiveIntensity = eOn ? Math.max(1.6, ePower * 2.1) : 0;
+        }
+        if (dynamicRefs.bulbLight1) dynamicRefs.bulbLight1.intensity = eOn ? Math.max(1.8, ePower * 2.6) : 0;
       }
 
       if (mode === 'atmosphere_waves_lab' && dynamicRefs.probeMesh && dynamicRefs.waveArc) {
@@ -4362,6 +5525,33 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         }
       }
 
+      // Animate all user-spawned dynamic instruments (turbines, motors, pendulums, pulses, compasses)
+      if (st.isRunning) {
+        extraRoots.forEach((r, idx) => {
+          const spin = r.userData.spinTarget as THREE.Object3D | undefined;
+          if (spin) spin.rotation.z -= dt * 4.4;
+          const swing = r.userData.swingTarget as THREE.Object3D | undefined;
+          if (swing) swing.rotation.z = Math.sin(elapsed * 3.1 + idx) * 0.48;
+          const pulse = r.userData.pulseTarget as THREE.Mesh | undefined;
+          if (pulse) {
+            const sc = 0.9 + Math.abs(Math.sin(elapsed * 5.2 + idx)) * 0.28;
+            pulse.scale.setScalar(sc);
+          }
+          const needle = r.userData.needleTarget as THREE.Object3D | undefined;
+          if (needle) {
+            needle.rotation.y = Math.sin(elapsed * 1.8 + idx) * 0.14;
+          }
+        });
+      }
+      extraWirePulses.forEach((wp) => {
+        wp.mesh.visible = st.isRunning;
+        if (st.isRunning) {
+          const t = (elapsed * 0.48 + wp.phase) % 1;
+          wp.curve.getPointAt(t, _v);
+          wp.mesh.position.copy(_v);
+        }
+      });
+
       renderer.render(scene, camera);
       if (isSoftwareGl) afterDraw(tick);
       else frameId = requestAnimationFrame(tick);
@@ -4378,8 +5568,12 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       disposeGroup(appGroup);
+      disposeGroupMeshes(extraGroup);
+      disposeGroupMeshes(extraWireGroup);
+      disposeGroupMeshes(extraRailGroup);
       controls.dispose();
       renderer.dispose();
     };
@@ -4387,10 +5581,10 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
 
   if (webglError) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-[#091629] p-6 text-center text-slate-300">
-        <div>
-          <p className="text-lg font-bold text-sky-400">تعذّر تشغيل الرسوميات ثلاثية الأبعاد</p>
-          <p className="mt-2 text-sm text-slate-400">يمكنك التبديل إلى زر «المخطط» في أعلى المختبر لمتابعة التجربة التفاعلية.</p>
+      <div className="flex h-full w-full items-center justify-center bg-[#eef3f9] p-6 text-center text-slate-700">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_18px_40px_-18px_rgba(15,23,42,0.18)]">
+          <p className="text-lg font-extrabold text-[#0f172a]">تعذّر تشغيل الرسوميات ثلاثية الأبعاد</p>
+          <p className="mt-2 text-sm text-slate-500">يمكنك التبديل إلى زر «المخطط» في أعلى المختبر لمتابعة التجربة التفاعلية.</p>
         </div>
       </div>
     );

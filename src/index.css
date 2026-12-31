@@ -3,19 +3,31 @@
 
 @layer base {
   :root {
-    --lab-bg: #071120;
-    --lab-surface: #0d1c33;
-    --lab-surface-elevated: #122645;
-    --lab-border: rgba(56, 189, 248, 0.16);
-    --lab-accent: #0ea5e9;
-    --lab-gold: #eab308;
-    --lab-orange: #f97316;
+    --lab-bg: #f4f7fb;
+    --lab-surface: #ffffff;
+    --lab-surface-elevated: #eff4fb;
+    --lab-border: rgba(15, 23, 42, 0.08);
+    --lab-primary: #2563eb;
+    --lab-accent: #f59e0b;
+    --lab-ink: #0f172a;
+    --lab-muted: #64748b;
   }
 
-  html {
+  html,
+  body {
     font-family: 'Cairo', system-ui, -apple-system, sans-serif;
     background-color: var(--lab-bg);
-    color: #e2e8f0;
+    background-image:
+      radial-gradient(ellipse 85% 42% at 50% -12%, rgba(37, 99, 235, 0.13), transparent 68%),
+      radial-gradient(circle at 88% 12%, rgba(245, 158, 11, 0.1), transparent 42%),
+      radial-gradient(circle, rgba(15, 23, 42, 0.032) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 26px 26px;
+    background-attachment: fixed;
+    color: var(--lab-ink);
+    overflow-x: clip;
+    max-width: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   .font-mono-num {
@@ -32,29 +44,70 @@
   }
 }
 
-/* Custom subtle scrollbars */
+/* Crisp porcelain white scientific studio surfaces */
+.lab-panel {
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 14px 36px -18px rgba(15, 23, 42, 0.14);
+}
+
+.lab-glass {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.085);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 12px 30px -14px rgba(15, 23, 42, 0.14);
+}
+
+.lab-card {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 4px 12px -6px rgba(15, 23, 42, 0.07);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+.lab-card:hover {
+  background: #f8fbff;
+  border-color: rgba(37, 99, 235, 0.38);
+  box-shadow:
+    0 2px 4px rgba(15, 23, 42, 0.04),
+    0 10px 24px -10px rgba(37, 99, 235, 0.22);
+}
+
+/* Clean minimal scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #071120;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e3a5f;
+  background: rgba(100, 116, 139, 0.32);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #0ea5e9;
+  background: rgba(37, 99, 235, 0.6);
 }
 
-/* Tactile range sliders for physics controls */
+/* Precision royal-blue & gold range sliders */
 input[type='range'].lab-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 6px;
   border-radius: 9999px;
-  background: #162c4d;
+  background: linear-gradient(90deg, #dbeafe 0%, #2563eb 100%);
+  border: 1px solid rgba(15, 23, 42, 0.12);
   outline: none;
 }
 input[type='range'].lab-slider::-webkit-slider-thumb {
@@ -63,20 +116,21 @@ input[type='range'].lab-slider::-webkit-slider-thumb {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #0ea5e9;
-  border: 2px solid #e0f2fe;
+  background: #0f172a;
+  border: 2.5px solid #fbbf24;
   cursor: pointer;
-  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.25);
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease;
 }
 input[type='range'].lab-slider::-webkit-slider-thumb:hover {
   transform: scale(1.12);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.24), 0 3px 8px rgba(15, 23, 42, 0.3);
 }
 
-/* Print layout for "أنا الأستاذ" PDF Lab Report export */
 @media print {
   body {
     background: #ffffff !important;
+    background-image: none !important;
     color: #0f172a !important;
   }
   .no-print {
@@ -95,20 +149,75 @@ input[type='range'].lab-slider::-webkit-slider-thumb:hover {
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
+
+@keyframes hudPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes hudDropIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .animate-lab-enter {
-  animation: fadeSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeSlideUp 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-hud-pop {
+  animation: hudPopIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-hud-drop {
+  animation: hudDropIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+button {
+  transition-property: transform, background-color, border-color, color, opacity, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-lab-enter {
+  .animate-lab-enter,
+  .animate-hud-pop,
+  .animate-hud-drop {
     animation: none;
   }
+  button,
+  .lab-card {
+    transition: none;
+  }
+  button:active:not(:disabled) {
+    transform: none;
+  }
 }
-

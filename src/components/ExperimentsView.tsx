@@ -6,6 +6,7 @@ import {
   EyeOff,
   FlaskConical,
   Loader2,
+  Search,
   Sparkles,
   Square,
   Volume2,
@@ -53,6 +54,8 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
   const [filterMode, setFilterMode] = useState<'grouped' | number>('grouped');
   const [tryYourselfMode, setTryYourselfMode] = useState(true);
   const [revealedIds, setRevealedIds] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'done' | 'todo'>('all');
   const voice = useVoiceNarration();
 
   const isSmart = deviceMode === 'smartboard';
@@ -77,15 +80,36 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
     [sourceList]
   );
 
+  const completedCount = useMemo(
+    () => textbookExperiments.filter((e) => completedIds.includes(e.id)).length,
+    [textbookExperiments, completedIds]
+  );
+  const completionPct =
+    textbookExperiments.length > 0
+      ? Math.round((completedCount / textbookExperiments.length) * 100)
+      : 0;
+
   const groupedChapters = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return chapterIds
       .map((ch) => ({
         chapterId: ch,
         title: chapterLabel(ch),
-        items: textbookExperiments.filter((e) => e.chapterId === ch),
+        items: textbookExperiments.filter((e) => {
+          if (e.chapterId !== ch) return false;
+          const isDone = completedIds.includes(e.id);
+          if (statusFilter === 'done' && !isDone) return false;
+          if (statusFilter === 'todo' && isDone) return false;
+          if (!q) return true;
+          return (
+            e.title.toLowerCase().includes(q) ||
+            e.objective.toLowerCase().includes(q) ||
+            e.tools.some((t) => t.toLowerCase().includes(q))
+          );
+        }),
       }))
       .filter((g) => g.items.length > 0 && (filterMode === 'grouped' || filterMode === g.chapterId));
-  }, [chapterIds, textbookExperiments, filterMode, grade]);
+  }, [chapterIds, textbookExperiments, filterMode, grade, searchQuery, statusFilter, completedIds]);
 
   const toggleReveal = (id: string) => {
     setRevealedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -103,10 +127,10 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
     return (
       <article
         key={exp.id}
-        className={`flex flex-col justify-between gap-4 rounded-2xl border p-4 transition ${
+        className={`lab-card flex flex-col justify-between gap-4 rounded-2xl p-4 hover:-translate-y-0.5 ${
           exp.isVisualReferenceExtra
-            ? 'border-amber-500/35 bg-[#111c2d] hover:border-amber-400/60'
-            : 'border-sky-500/20 bg-[#0c1b30] hover:border-sky-400/50'
+            ? '!border-amber-500/35 hover:!border-amber-400/60'
+            : ''
         }`}
       >
         <div>
@@ -114,10 +138,10 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
             <span
               className={`font-bold ${
                 exp.isVisualReferenceExtra
-                  ? 'text-amber-400'
+                  ? 'text-amber-700'
                   : exp.isAlternativeInteractive
                     ? 'text-teal-300'
-                    : 'text-sky-400'
+                    : 'text-amber-700'
               }`}
             >
               {exp.isVisualReferenceExtra
@@ -126,19 +150,19 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
                   ? `نشاط تفاعلي · فصل ${exp.chapterId}`
                   : `نشاط منهجي · فصل ${exp.chapterId}`}
             </span>
-            <span className="text-slate-400">
+            <span className="text-slate-500">
               {exp.pageBook ? `ص ${exp.pageBook}` : grade === 'grade6' ? 'السادس العلمي' : 'إثرائي'}
             </span>
           </div>
-          <h3 className="mt-1.5 text-base font-extrabold text-white">{exp.title}</h3>
-          <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-300">{exp.objective}</p>
+          <h3 className="mt-1.5 text-base font-extrabold text-[#0f172a]">{exp.title}</h3>
+          <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-700">{exp.objective}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-sky-500/10 pt-2.5">
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-amber-500/25 pt-2.5">
           <button
             type="button"
             onClick={() => onLaunchIn3D(exp.id)}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-500 px-3 py-2.5 text-xs font-bold text-slate-950 hover:bg-sky-400 active:scale-[0.98] whitespace-nowrap"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-yellow-400 px-3 py-2.5 text-xs font-bold text-[#0f172a] hover:bg-amber-400 active:scale-[0.98] whitespace-nowrap"
           >
             <FlaskConical className="h-3.5 w-3.5" />
             تشغيل 3D
@@ -146,7 +170,7 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
           <button
             type="button"
             onClick={() => onSelectCard(exp)}
-            className="rounded-xl border border-sky-500/30 bg-[#10243f] px-3.5 py-2.5 text-xs font-bold text-sky-200 hover:bg-[#173358] active:scale-[0.98] whitespace-nowrap"
+            className="rounded-xl border-2 border-slate-200 bg-[#eff4fb] px-3.5 py-2.5 text-xs font-extrabold text-[#0f172a] hover:bg-[#facc15] active:scale-[0.98] whitespace-nowrap shadow-sm"
           >
             البطاقة
           </button>
@@ -158,8 +182,8 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
             disabled={isLoading}
             className={`rounded-xl border p-2.5 transition ${
               isSpeaking
-                ? 'border-red-400/50 bg-red-500/20 text-red-200'
-                : 'border-sky-500/30 bg-[#10243f] text-sky-300 hover:text-white'
+                ? 'border-red-400/50 bg-red-500/20 text-red-800'
+                : 'border-amber-500/25 bg-[#eff4fb] text-amber-700 hover:text-[#0f172a]'
             }`}
             title="شرح التجربة صوتياً"
           >
@@ -174,7 +198,7 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
           {done && <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />}
         </div>
         {(isSpeaking || isLoading) && (
-          <p className="text-[11px] font-semibold text-sky-300">
+          <p className="text-[11px] font-semibold text-amber-700">
             {isLoading ? 'جارٍ تجهيز الشرح الصوتي...' : 'جارٍ تشغيل الشرح الصوتي... اضغط المربع للإيقاف'}
           </p>
         )}
@@ -184,14 +208,14 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5 animate-lab-enter">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-500/20 bg-[#0c1b30] p-4">
+      <div className="lab-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
         <div>
-          <h1 className={`${isSmart ? 'text-2xl' : 'text-xl'} font-extrabold text-white`}>
+          <h1 className={`${isSmart ? 'text-2xl' : 'text-xl'} font-extrabold text-[#0f172a]`}>
             {grade === 'grade6'
               ? `أنشطة فيزياء السادس العلمي (${textbookExperiments.length} نشاطاً)`
               : `أنشطة فيزياء الثالث المتوسط (${textbookExperiments.length} نشاطاً)`}
           </h1>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-slate-500">
             {grade === 'grade6'
               ? 'جميع الأنشطة العملية للفصول التسعة — الطبعة 11 (2025): المتسعات، الحث، AC، الموجات، البصريات، الحديثة والنسبية، الحالة الصلبة، الأطياف والليزر، النووية'
               : 'جميع أنشطة الكتاب الرسمي (الطبعة الرابعة عشر 1447هـ / 2025م) مفصولة حسب الفصول (1–9)'}
@@ -202,8 +226,8 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
           onClick={() => setTryYourselfMode((v) => !v)}
           className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
             tryYourselfMode
-              ? 'border-amber-400/50 bg-amber-500/15 text-amber-300'
-              : 'border-sky-500/25 bg-[#071120] text-slate-300'
+              ? 'border-amber-400/50 bg-amber-500/15 text-amber-700'
+              : 'border-slate-200 bg-[#f4f7fb] text-slate-700'
           }`}
         >
           {tryYourselfMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -215,20 +239,83 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
         <div
           className={`rounded-xl border px-4 py-2 text-xs ${
             voice.error
-              ? 'border-red-500/35 bg-red-500/10 text-red-200'
-              : 'border-sky-500/35 bg-sky-500/10 text-sky-200'
+              ? 'border-red-500/35 bg-red-500/10 text-red-800'
+              : 'border-amber-500/25 bg-blue-50/70 text-amber-900'
           }`}
         >
           {voice.error || voice.notice}
         </div>
       )}
 
+      {/* Live Completion Progress + Search & Status Filter */}
+      <div className="lab-panel flex flex-col gap-3 rounded-2xl p-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-[200px] flex-1 space-y-1.5">
+          <div className="flex items-center justify-between text-[11px] font-bold">
+            <span className="text-[#0f172a]">
+              تقدّمك العملي: {completedCount} / {textbookExperiments.length}
+            </span>
+            <span className="font-mono-num text-[#2563eb]">{completionPct}%</span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
+            <div
+              className="h-full rounded-full bg-gradient-to-l from-[#2563eb] to-[#1d4ed8] transition-all duration-300"
+              style={{ width: `${completionPct}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[170px] flex-1 sm:w-52">
+            <Search className="pointer-events-none absolute top-2 right-2.5 h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ابحث باسم النشاط أو الأداة..."
+              className="w-full rounded-xl border border-slate-200 bg-[#f4f7fb] py-1.5 pr-8 pl-6 text-xs text-[#0f172a] placeholder-slate-400 focus:border-[#2563eb] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute top-1.5 left-1.5 rounded p-0.5 text-slate-400 hover:text-[#0f172a]"
+                aria-label="مسح البحث"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <div className="flex items-center rounded-xl border border-slate-200 bg-[#f4f7fb] p-0.5">
+            {(
+              [
+                ['all', 'الكل'],
+                ['done', 'المكتملة'],
+                ['todo', 'المتبقية'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setStatusFilter(id)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition whitespace-nowrap ${
+                  statusFilter === id
+                    ? 'bg-[#2563eb] text-white shadow-sm'
+                    : 'text-slate-600 hover:text-[#0f172a]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Strict Separated Chapter Filter Strip */}
       <div className="flex gap-2 overflow-x-auto pb-1">
         <button
           onClick={() => setFilterMode('grouped')}
           className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold whitespace-nowrap ${
-            filterMode === 'grouped' ? 'bg-sky-500 text-slate-950' : 'bg-[#0c1b30] text-slate-300'
+            filterMode === 'grouped' ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#f4f7fb] text-slate-700'
           }`}
         >
           كل الفصول ({chapterIds.length})
@@ -238,7 +325,7 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
             key={ch}
             onClick={() => setFilterMode(ch)}
             className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold whitespace-nowrap ${
-              filterMode === ch ? 'bg-sky-500 text-slate-950' : 'bg-[#0c1b30] text-slate-300'
+              filterMode === ch ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#f4f7fb] text-slate-700'
             }`}
           >
             الفصل {ch}
@@ -246,11 +333,17 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
         ))}
       </div>
 
+      {groupedChapters.length === 0 && (
+        <div className="lab-panel rounded-2xl p-8 text-center text-xs font-semibold text-slate-500">
+          لا توجد أنشطة مطابقة للبحث أو التصفية الحالية.
+        </div>
+      )}
+
       {groupedChapters.map((group) => (
         <section key={group.chapterId} className="space-y-3">
-          <div className="flex items-center justify-between border-b border-sky-500/20 pb-2">
-            <h2 className="text-sm font-extrabold text-sky-300">{group.title}</h2>
-            <span className="text-xs text-slate-400">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+            <h2 className="text-sm font-extrabold text-amber-700">{group.title}</h2>
+            <span className="text-xs text-slate-500">
               {group.items.length} {group.items.length === 1 ? 'نشاط' : 'أنشطة'}
             </span>
           </div>
@@ -260,25 +353,25 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
 
       {/* Experiment Detail Modal */}
       {selectedCard && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-3 sm:p-4">
-          <div className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-sky-400/40 bg-[#0c1b30] p-4 sm:p-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-sky-500/15 pb-3">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0f172a]/55 backdrop-blur-sm p-3 sm:p-4">
+          <div className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-amber-500/30 bg-[#f4f7fb] p-4 sm:p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
               <div>
                 <p
                   className={`text-xs font-bold ${
-                    selectedCard.isVisualReferenceExtra ? 'text-amber-400' : 'text-sky-400'
+                    selectedCard.isVisualReferenceExtra ? 'text-amber-700' : 'text-amber-700'
                   }`}
                 >
                   {selectedCard.pageLabel}
                 </p>
-                <h2 className="mt-1 text-xl font-extrabold text-white">{selectedCard.title}</h2>
+                <h2 className="mt-1 text-xl font-extrabold text-[#0f172a]">{selectedCard.title}</h2>
               </div>
               <button
                 onClick={() => {
                   voice.stop();
                   onSelectCard(null);
                 }}
-                className="rounded-lg bg-[#10243f] p-2 text-slate-300 hover:text-white"
+                className="rounded-lg bg-[#eff4fb] p-2 text-slate-700 hover:text-[#0f172a]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -290,7 +383,7 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
                 <button
                   type="button"
                   onClick={voice.stop}
-                  className="flex items-center gap-1.5 rounded-xl bg-red-500/20 px-3 py-1.5 text-xs font-bold text-red-200"
+                  className="flex items-center gap-1.5 rounded-xl bg-red-500/20 px-3 py-1.5 text-xs font-bold text-red-800"
                 >
                   <Square className="h-3.5 w-3.5" />
                   إيقاف الشرح الصوتي
@@ -303,7 +396,7 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
                       void voice.speakAi(`modal-${selectedCard.id}`, buildNarrationScript(selectedCard))
                     }
                     disabled={voice.loadingId === `modal-${selectedCard.id}`}
-                    className="flex items-center gap-1.5 rounded-xl bg-sky-500/20 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/30"
+                    className="flex items-center gap-1.5 rounded-xl bg-blue-100/80 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-yellow-400/30"
                   >
                     {voice.loadingId === `modal-${selectedCard.id}` ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -317,7 +410,7 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
                     onClick={() =>
                       voice.speakBrowser(`modal-${selectedCard.id}`, buildNarrationScript(selectedCard))
                     }
-                    className="rounded-xl bg-[#10243f] px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
+                    className="rounded-xl bg-[#eff4fb] px-3 py-1.5 text-xs font-bold text-slate-700 hover:text-[#0f172a]"
                   >
                     قراءة سريعة (دون إنترنت)
                   </button>
@@ -332,7 +425,7 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
                     selectedCard.objective
                   );
                 }}
-                className="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/25"
+                className="flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-500/25"
               >
                 <Bot className="h-3.5 w-3.5" />
                 اسأل المساعد الذكي
@@ -342,8 +435,8 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
               <div
                 className={`mt-2 rounded-xl border px-3 py-1.5 text-xs ${
                   voice.error
-                    ? 'border-red-500/35 bg-red-500/10 text-red-200'
-                    : 'border-sky-500/35 bg-sky-500/10 text-sky-200'
+                    ? 'border-red-500/35 bg-red-500/10 text-red-800'
+                    : 'border-amber-500/25 bg-blue-50/70 text-amber-900'
                 }`}
               >
                 {voice.error || voice.notice}
@@ -352,17 +445,17 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
 
             <div className="mt-4 space-y-4 text-sm">
               <div>
-                <h3 className="font-bold text-sky-400">الهدف من التجربة</h3>
-                <p className="mt-1 text-slate-200">{selectedCard.objective}</p>
+                <h3 className="font-bold text-amber-700">الهدف من التجربة</h3>
+                <p className="mt-1 text-slate-800">{selectedCard.objective}</p>
               </div>
 
               <div>
-                <h3 className="font-bold text-sky-400">الأدوات والمواد</h3>
+                <h3 className="font-bold text-amber-700">الأدوات والمواد</h3>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {selectedCard.tools.map((t, idx) => (
                     <span
                       key={idx}
-                      className="rounded-lg border border-sky-500/15 bg-[#071120] px-2.5 py-1 text-xs text-slate-200"
+                      className="rounded-lg border border-slate-200 bg-[#f4f7fb] px-2.5 py-1 text-xs text-slate-800"
                     >
                       {t}
                     </span>
@@ -371,8 +464,8 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
               </div>
 
               <div>
-                <h3 className="font-bold text-sky-400">خطوات العمل</h3>
-                <ol className="mt-1.5 list-decimal space-y-1.5 pr-5 text-slate-200">
+                <h3 className="font-bold text-amber-700">خطوات العمل</h3>
+                <ol className="mt-1.5 list-decimal space-y-1.5 pr-5 text-slate-800">
                   {selectedCard.steps.map((st, idx) => (
                     <li key={idx}>{st}</li>
                   ))}
@@ -381,30 +474,30 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
 
               {resultsHidden ? (
                 <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-center">
-                  <Sparkles className="mx-auto h-6 w-6 text-amber-400" />
-                  <p className="mt-2 text-sm font-bold text-amber-200">
+                  <Sparkles className="mx-auto h-6 w-6 text-amber-700" />
+                  <p className="mt-2 text-sm font-bold text-amber-900">
                     جرّب التجربة في المختبر ثلاثي الأبعاد أولاً وتوقّع النتيجة!
                   </p>
                   <button
                     onClick={() => toggleReveal(selectedCard.id)}
-                    className="mt-3 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                    className="mt-3 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-[#0f172a] hover:bg-amber-400"
                   >
                     إظهار الملاحظة والاستنتاج والتفسير
                   </button>
                 </div>
               ) : (
-                <div className="space-y-3 rounded-xl border border-emerald-500/25 bg-[#071120] p-4">
+                <div className="space-y-3 rounded-xl border border-emerald-500/25 bg-[#f4f7fb] p-4">
                   <div>
                     <h4 className="text-xs font-bold text-emerald-400">الملاحظة</h4>
-                    <p className="mt-1 text-slate-200">{selectedCard.observation}</p>
+                    <p className="mt-1 text-slate-800">{selectedCard.observation}</p>
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-amber-400">الاستنتاج</h4>
-                    <p className="mt-1 text-slate-200">{selectedCard.conclusion}</p>
+                    <h4 className="text-xs font-bold text-amber-700">الاستنتاج</h4>
+                    <p className="mt-1 text-slate-800">{selectedCard.conclusion}</p>
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-sky-400">التفسير العلمي</h4>
-                    <p className="mt-1 text-slate-300">{selectedCard.explanation}</p>
+                    <h4 className="text-xs font-bold text-amber-700">التفسير العلمي</h4>
+                    <p className="mt-1 text-slate-700">{selectedCard.explanation}</p>
                   </div>
                 </div>
               )}
@@ -415,7 +508,7 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
                     onLaunchIn3D(selectedCard.id);
                     onSelectCard(null);
                   }}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-sky-500 py-2.5 text-sm font-bold text-slate-950 hover:bg-sky-400"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-yellow-400 py-2.5 text-sm font-bold text-[#0f172a] hover:bg-amber-400"
                 >
                   <FlaskConical className="h-4 w-4" />
                   نفّذها الآن في المختبر 3D
@@ -424,8 +517,8 @@ export const ExperimentsView: React.FC<ExperimentsViewProps> = ({
                   onClick={() => onMarkComplete(selectedCard.id)}
                   className={`rounded-xl border px-4 py-2.5 text-sm font-bold ${
                     completedIds.includes(selectedCard.id)
-                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                      : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700'
+                      : 'border-amber-500/30 bg-amber-500/10 text-amber-700'
                   }`}
                 >
                   {completedIds.includes(selectedCard.id) ? 'منجزة ✓' : 'تحديد كمنجزة'}

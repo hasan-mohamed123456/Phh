@@ -45,23 +45,23 @@ export const CurriculumIndexView: React.FC<CurriculumIndexViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5 animate-lab-enter">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-500/20 bg-[#0c1b30] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-[#f4f7fb] p-4">
         <div>
-          <h1 className={`${isSmart ? 'text-2xl' : 'text-xl'} font-extrabold text-white`}>
+          <h1 className={`${isSmart ? 'text-2xl' : 'text-xl'} font-extrabold text-[#0f172a]`}>
             فهرس الملزمة الكامل (9 فصول)
           </h1>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-slate-500">
             مرجع: فيزياء 2027 — د. أحمد إبراهيم (ص 1 – 190 / PDF 2 – 191)
           </p>
         </div>
         <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="ابحث عن تعريف أو تعليل..."
-            className="w-full rounded-xl border border-sky-500/25 bg-[#071120] py-2 pr-9 pl-3 text-sm text-white placeholder-slate-500 outline-none focus:border-sky-400"
+            className="w-full rounded-xl border border-slate-200 bg-[#f4f7fb] py-2 pr-9 pl-3 text-sm text-[#0f172a] placeholder-slate-500 outline-none focus:border-amber-400"
           />
         </div>
       </div>
@@ -78,11 +78,11 @@ export const CurriculumIndexView: React.FC<CurriculumIndexViewProps> = ({
                 onClick={() => handleSelectChapter(ch.id)}
                 className={`shrink-0 rounded-2xl border p-3.5 text-right transition lg:w-full ${
                   active
-                    ? 'border-sky-400 bg-sky-500/15 text-white'
-                    : 'border-sky-500/15 bg-[#0c1b30] text-slate-300 hover:border-sky-400/40'
+                    ? 'border-amber-400 bg-blue-50 text-[#0f172a]'
+                    : 'border-slate-200 bg-[#f4f7fb] text-slate-700 hover:border-amber-500/30'
                 }`}
               >
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
                   <span style={{ color: ch.accentColor }} className="font-bold">
                     الفصل {ch.id}
                   </span>
@@ -90,7 +90,7 @@ export const CurriculumIndexView: React.FC<CurriculumIndexViewProps> = ({
                     {ch.pageRangeBook} {viewed ? '· ✓' : ''}
                   </span>
                 </div>
-                <p className={`${isSmart ? 'text-base' : 'text-sm'} mt-1 font-bold text-white`}>
+                <p className={`${isSmart ? 'text-base' : 'text-sm'} mt-1 font-bold text-[#0f172a]`}>
                   {ch.title.replace(/^الفصل [^:]+:\s*/, '')}
                 </p>
               </button>
@@ -99,23 +99,23 @@ export const CurriculumIndexView: React.FC<CurriculumIndexViewProps> = ({
         </aside>
 
         {/* Chapter Detail */}
-        <section className="space-y-4 rounded-2xl border border-sky-500/20 bg-[#0c1b30] p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-sky-500/15 pb-4">
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-[#f4f7fb] p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
             <div className="max-w-2xl">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-sky-400">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-amber-700">
                 <BookOpen className="h-4 w-4" />
                 <span>{chapter.pageRangeBook}</span>
                 <span>·</span>
-                <span className="text-slate-400">{chapter.pageRangePdf}</span>
+                <span className="text-slate-500">{chapter.pageRangePdf}</span>
               </div>
-              <h2 className={`${isSmart ? 'text-2xl' : 'text-xl'} mt-1 font-extrabold text-white`}>
+              <h2 className={`${isSmart ? 'text-2xl' : 'text-xl'} mt-1 font-extrabold text-[#0f172a]`}>
                 {chapter.title}
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">{chapter.summary}</p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-700">{chapter.summary}</p>
             </div>
             <button
               onClick={() => onLaunchLab(chapter.defaultLabId)}
-              className="flex shrink-0 items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-sky-400 transition whitespace-nowrap"
+              className="flex shrink-0 items-center gap-2 rounded-xl bg-yellow-400 px-4 py-2.5 text-sm font-bold text-[#0f172a] hover:bg-amber-400 transition whitespace-nowrap"
             >
               <FlaskConical className="h-4 w-4" />
               افتح تجربة الفصل 3D
@@ -137,7 +137,7 @@ export const CurriculumIndexView: React.FC<CurriculumIndexViewProps> = ({
                 key={k}
                 onClick={() => setSubTab(k)}
                 className={`rounded-xl px-3.5 py-2 text-xs font-bold transition whitespace-nowrap ${
-                  subTab === k ? 'bg-sky-500 text-slate-950' : 'bg-[#071120] text-slate-300 hover:text-white'
+                  subTab === k ? 'bg-[#facc15] text-[#0f172a]' : 'bg-[#f4f7fb] text-slate-700 hover:text-[#0f172a]'
                 }`}
               >
                 {label}
@@ -151,10 +151,10 @@ export const CurriculumIndexView: React.FC<CurriculumIndexViewProps> = ({
               {chapter.topics.map((t, i) => (
                 <div
                   key={i}
-                  className="flex items-center justify-between rounded-xl border border-sky-500/10 bg-[#071120] px-3.5 py-3"
+                  className="flex items-center justify-between rounded-xl border border-amber-500/25 bg-[#f4f7fb] px-3.5 py-3"
                 >
-                  <span className="text-sm font-semibold text-slate-100">{t.title}</span>
-                  <span className="shrink-0 rounded-lg bg-sky-500/15 px-2 py-0.5 text-xs font-mono-num text-sky-300">
+                  <span className="text-sm font-semibold text-slate-900">{t.title}</span>
+                  <span className="shrink-0 rounded-lg bg-blue-50 px-2 py-0.5 text-xs font-mono-num text-amber-700">
                     ص {t.pageBook}
                   </span>
                 </div>
@@ -166,15 +166,15 @@ export const CurriculumIndexView: React.FC<CurriculumIndexViewProps> = ({
           {subTab === 'definitions' && (
             <div className="space-y-3">
               {filteredDefs.map((item, i) => (
-                <div key={i} className="rounded-xl border border-sky-500/15 bg-[#071120] p-4">
+                <div key={i} className="rounded-xl border border-slate-200 bg-[#f4f7fb] p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="flex items-center gap-2 text-sm font-bold text-sky-300">
-                      {item.isMinisterial && <Star className="h-4 w-4 text-amber-400 fill-amber-400" />}
+                    <h3 className="flex items-center gap-2 text-sm font-bold text-amber-700">
+                      {item.isMinisterial && <Star className="h-4 w-4 text-amber-700 fill-amber-400" />}
                       {item.title}
                     </h3>
-                    <span className="text-xs text-slate-400">ص {item.pageBook}</span>
+                    <span className="text-xs text-slate-500">ص {item.pageBook}</span>
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-200">{item.content}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-800">{item.content}</p>
                 </div>
               ))}
             </div>
@@ -184,15 +184,15 @@ export const CurriculumIndexView: React.FC<CurriculumIndexViewProps> = ({
           {subTab === 'reasons' && (
             <div className="space-y-3">
               {filteredReasons.map((item, i) => (
-                <div key={i} className="rounded-xl border border-amber-500/20 bg-[#071120] p-4">
+                <div key={i} className="rounded-xl border border-amber-500/20 bg-[#f4f7fb] p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="flex items-center gap-2 text-sm font-bold text-amber-300">
-                      {item.isMinisterial && <Star className="h-4 w-4 text-amber-400 fill-amber-400" />}
+                    <h3 className="flex items-center gap-2 text-sm font-bold text-amber-700">
+                      {item.isMinisterial && <Star className="h-4 w-4 text-amber-700 fill-amber-400" />}
                       علل: {item.title}
                     </h3>
-                    <span className="text-xs text-slate-400">ص {item.pageBook}</span>
+                    <span className="text-xs text-slate-500">ص {item.pageBook}</span>
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-200">{item.content}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-800">{item.content}</p>
                 </div>
               ))}
             </div>
@@ -202,12 +202,12 @@ export const CurriculumIndexView: React.FC<CurriculumIndexViewProps> = ({
           {subTab === 'notes' && (
             <div className="space-y-3">
               {filteredNotes.map((item, i) => (
-                <div key={i} className="rounded-xl border border-emerald-500/20 bg-[#071120] p-4">
+                <div key={i} className="rounded-xl border border-emerald-500/20 bg-[#f4f7fb] p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-emerald-300">{item.title}</h3>
-                    <span className="text-xs text-slate-400">ص {item.pageBook}</span>
+                    <h3 className="text-sm font-bold text-emerald-700">{item.title}</h3>
+                    <span className="text-xs text-slate-500">ص {item.pageBook}</span>
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-200">{item.content}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-800">{item.content}</p>
                 </div>
               ))}
             </div>
@@ -217,20 +217,20 @@ export const CurriculumIndexView: React.FC<CurriculumIndexViewProps> = ({
           {subTab === 'formulas' && (
             <div className="grid gap-3 sm:grid-cols-2">
               {chapter.formulas.length === 0 ? (
-                <p className="col-span-2 rounded-xl bg-[#071120] p-4 text-sm text-slate-400">
+                <p className="col-span-2 rounded-xl bg-[#f4f7fb] p-4 text-sm text-slate-500">
                   هذا الفصل نظري ووصفي ولا يتضمن قوانين حسابية إلزامية في الملزمة.
                 </p>
               ) : (
                 chapter.formulas.map((f, i) => (
-                  <div key={i} className="rounded-xl border border-sky-500/20 bg-[#071120] p-4">
-                    <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span className="font-bold text-sky-400">{f.name}</span>
+                  <div key={i} className="rounded-xl border border-slate-200 bg-[#f4f7fb] p-4">
+                    <div className="flex items-center justify-between text-xs text-slate-500">
+                      <span className="font-bold text-amber-700">{f.name}</span>
                       <span>ص {f.pageBook}</span>
                     </div>
-                    <p className="ltr-formula mt-2 rounded-lg bg-[#0c1b30] px-3 py-2 text-center text-base font-bold text-amber-300">
+                    <p className="ltr-formula mt-2 rounded-lg bg-[#f4f7fb] px-3 py-2 text-center text-base font-bold text-amber-700">
                       {f.expression}
                     </p>
-                    <p className="mt-2 text-xs text-slate-400">{f.variables}</p>
+                    <p className="mt-2 text-xs text-slate-500">{f.variables}</p>
                   </div>
                 ))
               )}

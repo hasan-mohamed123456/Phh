@@ -182,23 +182,23 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
   return (
     <div className="space-y-4">
       {/* Control Banner */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-[#0c1b30] p-4">
+      <div className="flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-[#f4f7fb] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <InfinityIcon className="h-6 w-6 text-amber-400" />
+            <InfinityIcon className="h-6 w-6 text-amber-700" />
             <div>
-              <h2 className="text-base font-extrabold text-white">وضع الأسئلة اللانهائي</h2>
-              <p className="text-[11px] text-slate-400">
+              <h2 className="text-base font-extrabold text-[#0f172a]">وضع الأسئلة اللانهائي</h2>
+              <p className="text-[11px] text-slate-500">
                 بنك أسئلة متجدد لا ينفد لجميع الفصول (1–9) — مسائل حسابية، اختيارات، صح وخطأ، فراغات وتعاليل
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="rounded-xl border border-amber-500/25 bg-[#071120] px-3 py-1.5 text-xs font-bold text-amber-300 font-mono-num">
+            <div className="rounded-xl border border-amber-500/25 bg-[#f4f7fb] px-3 py-1.5 text-xs font-bold text-amber-700 font-mono-num">
               السؤال #{questionNumber}
             </div>
-            <div className="rounded-xl border border-sky-500/20 bg-[#071120] px-3 py-1.5 text-xs font-bold text-sky-300">
+            <div className="rounded-xl border border-slate-200 bg-[#f4f7fb] px-3 py-1.5 text-xs font-bold text-amber-700">
               الإتقان: {stats.correct} / {stats.total}
             </div>
           </div>
@@ -212,7 +212,7 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
               setChapterChoice(v);
               loadNextQuestion(v, questionType);
             }}
-            className="rounded-xl border border-sky-500/25 bg-[#071120] px-3 py-2 text-xs font-bold text-white"
+            className="rounded-xl border border-slate-200 bg-[#f4f7fb] px-3 py-2 text-xs font-bold text-[#0f172a]"
           >
             <option value="all">
               جميع الفصول ({grade === 'grade6' ? 'السادس العلمي' : 'الثالث المتوسط'})
@@ -227,7 +227,7 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
           <button
             type="button"
             onClick={() => loadNextQuestion()}
-            className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400 shadow-lg shadow-emerald-500/20"
+            className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-400 shadow-lg shadow-emerald-500/20"
           >
             <Plus className="h-4 w-4" />
             سؤال جديد
@@ -237,7 +237,7 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
             type="button"
             onClick={() => void loadAiQuestion()}
             disabled={loadingAi}
-            className="flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-900 hover:bg-amber-500/25 disabled:opacity-50"
           >
             {loadingAi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
             سؤال إثرائي ذكي
@@ -246,7 +246,7 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
 
         {/* Question Type Filter Pills */}
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <span className="text-[11px] font-bold text-slate-400 ml-1">نوع السؤال:</span>
+          <span className="text-[11px] font-bold text-slate-500 ml-1">نوع السؤال:</span>
           {TYPE_FILTER_PILLS.map((pill) => (
             <button
               key={pill.id}
@@ -257,8 +257,8 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
               }}
               className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition whitespace-nowrap ${
                 questionType === pill.id
-                  ? 'border border-sky-400/60 bg-sky-500/25 text-sky-200'
-                  : 'bg-[#071120] text-slate-400 hover:text-white'
+                  ? 'border border-amber-400/60 bg-blue-100 text-amber-900'
+                  : 'bg-[#f4f7fb] text-slate-500 hover:text-[#0f172a]'
               }`}
             >
               {pill.label}
@@ -268,21 +268,21 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
       </div>
 
       {/* Active Infinite Question Card */}
-      <article className="rounded-2xl border border-sky-500/25 bg-[#0c1b30] p-5 space-y-4">
+      <article className="rounded-2xl border border-slate-200 bg-[#f4f7fb] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md bg-sky-500/15 px-2.5 py-1 font-bold text-sky-300">
+            <span className="rounded-md bg-blue-50 px-2.5 py-1 font-bold text-amber-700">
               الفصل {current.chapterId}
             </span>
-            <span className="rounded-md bg-slate-700/60 px-2.5 py-1 font-bold text-slate-200">
+            <span className="rounded-md border border-slate-200 bg-[#f4f7fb] px-2.5 py-1 font-bold text-slate-800">
               {TYPE_BADGE_LABELS[current.type] || current.type}
             </span>
             {current.isAiGenerated ? (
-              <span className="rounded-md bg-amber-500/20 px-2.5 py-1 font-bold text-amber-300">
+              <span className="rounded-md bg-amber-500/20 px-2.5 py-1 font-bold text-amber-700">
                 إثرائي ذكي
               </span>
             ) : (
-              <span className="rounded-md bg-emerald-500/15 px-2.5 py-1 font-bold text-emerald-300">
+              <span className="rounded-md bg-emerald-500/15 px-2.5 py-1 font-bold text-emerald-700">
                 متجدد لا نهائي
               </span>
             )}
@@ -297,14 +297,14 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
                 current.prompt
               )
             }
-            className="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 font-bold text-amber-200 hover:bg-amber-500/25"
+            className="flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-1.5 font-bold text-amber-900 hover:bg-amber-500/25"
           >
             <Bot className="h-3.5 w-3.5" />
             اسأل المساعد (تلميح بدون حل)
           </button>
         </div>
 
-        <p className="text-base font-bold leading-relaxed text-white">{current.prompt}</p>
+        <p className="text-base font-bold leading-relaxed text-[#0f172a]">{current.prompt}</p>
 
         {/* Answer Input */}
         {(current.type === 'mcq' || current.type === 'tf') && current.options && current.options.length > 0 ? (
@@ -320,12 +320,12 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
                   onClick={() => !checked && setUserAnswer(opt)}
                   className={`rounded-xl border px-4 py-3 text-right text-sm font-bold transition ${
                     isRightOpt
-                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-800'
                       : isWrongSel
-                        ? 'border-red-400 bg-red-500/20 text-red-200'
+                        ? 'border-red-400 bg-red-500/20 text-red-800'
                         : selected
-                          ? 'border-sky-400 bg-sky-500/20 text-white'
-                          : 'border-sky-500/20 bg-[#071120] text-slate-200 hover:border-sky-400/50'
+                          ? 'border-amber-400 bg-blue-100/80 text-[#0f172a]'
+                          : 'border-slate-200 bg-[#f4f7fb] text-slate-800 hover:border-amber-400/50'
                   }`}
                 >
                   {opt}
@@ -339,7 +339,7 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
             onChange={(e) => setUserAnswer(e.target.value)}
             rows={3}
             placeholder="اكتب تعليلك هنا ثم قارن بالإجابة النموذجية..."
-            className="w-full rounded-xl border border-sky-500/25 bg-[#071120] p-3 text-sm text-white placeholder-slate-400 focus:border-sky-400 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-[#f4f7fb] p-3 text-sm text-[#0f172a] placeholder-slate-400 focus:border-amber-400 focus:outline-none"
           />
         ) : (
           <input
@@ -352,13 +352,13 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
               }
             }}
             placeholder="اكتب إجابتك هنا (مثال: 12 أو 24.5)..."
-            className="w-full max-w-sm rounded-xl border border-sky-500/25 bg-[#071120] px-4 py-2.5 text-sm text-white placeholder-slate-400 focus:border-sky-400 focus:outline-none"
+            className="w-full max-w-sm rounded-xl border border-slate-200 bg-[#f4f7fb] px-4 py-2.5 text-sm text-[#0f172a] placeholder-slate-400 focus:border-amber-400 focus:outline-none"
           />
         )}
 
         {/* Hint */}
         {showHint && current.hint && (
-          <div className="rounded-xl border border-sky-500/25 bg-sky-500/10 p-3 text-xs text-sky-200">
+          <div className="rounded-xl border border-slate-200 bg-blue-50/70 p-3 text-xs text-amber-900">
             <strong>تلميح:</strong> {current.hint}
           </div>
         )}
@@ -368,10 +368,10 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
           <div
             className={`rounded-xl border p-3.5 text-sm ${
               current.type === 'explain'
-                ? 'border-sky-500/35 bg-sky-500/10 text-sky-100'
+                ? 'border-amber-500/25 bg-blue-50/70 text-slate-900'
                 : isCorrect
-                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                  : 'border-red-500/40 bg-red-500/15 text-red-200'
+                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-800'
+                  : 'border-red-500/40 bg-red-500/15 text-red-800'
             }`}
           >
             <div className="flex items-center gap-2 font-extrabold">
@@ -389,7 +389,7 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
                 </>
               )}
             </div>
-            {current.type === 'explain' && <p className="mt-1.5 text-white">{current.correctAnswer}</p>}
+            {current.type === 'explain' && <p className="mt-1.5 text-[#0f172a]">{current.correctAnswer}</p>}
             {current.explanation && <p className="mt-1.5 text-xs leading-relaxed opacity-95">{current.explanation}</p>}
           </div>
         )}
@@ -401,7 +401,7 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
               type="button"
               onClick={() => (current.type === 'explain' ? setChecked(true) : handleCheck())}
               disabled={current.type !== 'explain' && !userAnswer.trim()}
-              className="rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-40"
+              className="rounded-xl bg-yellow-400 px-5 py-2.5 text-sm font-bold text-[#0f172a] hover:bg-amber-400 disabled:opacity-40"
             >
               {current.type === 'explain' ? 'إظهار الإجابة النموذجية' : 'تحقق من إجابتي'}
             </button>
@@ -409,7 +409,7 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
             <button
               type="button"
               onClick={() => loadNextQuestion()}
-              className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-emerald-400"
+              className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-400"
             >
               سؤال جديد ←
             </button>
@@ -417,7 +417,7 @@ export const InfiniteQuestionsPanel: React.FC<InfiniteQuestionsPanelProps> = ({
           <button
             type="button"
             onClick={() => setShowHint((v) => !v)}
-            className="flex items-center gap-1.5 rounded-xl border border-sky-500/25 bg-[#10243f] px-4 py-2.5 text-xs font-bold text-sky-200 hover:text-white"
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-[#eff4fb] px-4 py-2.5 text-xs font-bold text-amber-900 hover:text-[#0f172a]"
           >
             <HelpCircle className="h-4 w-4" />
             {showHint ? 'إخفاء التلميح' : 'تلميح'}

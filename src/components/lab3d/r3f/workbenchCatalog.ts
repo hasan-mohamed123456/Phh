@@ -1,62 +1,103 @@
 export type InstrumentKind =
-  // Power & Sources (8)
+  // Power & Sources (12)
   | 'psu'
+  | 'high_voltage_psu'
   | 'battery_1_5v'
   | 'battery_9v'
   | 'car_battery'
   | 'lemon_cell'
   | 'hand_generator'
   | 'ac_generator'
+  | 'signal_generator'
+  | 'step_up_coil'
+  | 'thermoelectric_gen'
   | 'transformer'
-  // Measuring Instruments (7)
+  // Measuring Instruments (20)
   | 'ammeter'
+  | 'ac_ammeter'
+  | 'milliammeter'
+  | 'microammeter'
   | 'voltmeter'
+  | 'ac_voltmeter'
+  | 'millivoltmeter'
+  | 'kilovoltmeter'
   | 'galvanometer'
   | 'ohmmeter'
   | 'multimeter'
+  | 'wattmeter'
+  | 'capacitance_meter'
+  | 'teslameter'
+  | 'frequency_meter'
+  | 'thermometer'
+  | 'electrometer'
+  | 'spectrometer'
   | 'oscilloscope'
   | 'lux_meter'
-  // Circuit Elements & Loads (18)
+  // Circuit Elements & Loads (24)
   | 'resistor_box'
   | 'rheostat'
+  | 'potentiometer'
   | 'fixed_resistor'
   | 'capacitor'
+  | 'capacitor_bank'
   | 'parallel_plate_cap'
   | 'inductor_coil'
   | 'knife_switch'
   | 'switch_3way'
   | 'push_button'
+  | 'relay_switch'
   | 'fuse_holder'
   | 'circuit_breaker'
   | 'bulb'
+  | 'neon_lamp'
+  | 'spark_gap'
   | 'led_diode'
   | 'pn_diode'
+  | 'bridge_rectifier'
   | 'dc_motor'
   | 'fan_load'
   | 'buzzer'
   | 'heater_coil'
-  // Electrostatics (6)
+  // Electrostatics (9)
   | 'electroscope'
   | 'metal_sphere'
   | 'rubber_rod'
+  | 'ebonite_rod'
   | 'glass_rod'
   | 'silk_cloth'
+  | 'fur_cloth'
   | 'van_de_graaff'
-  // Magnetism & Induction (7)
+  | 'pith_balls'
+  // Magnetism & Induction (10)
   | 'bar_magnet'
   | 'horseshoe_magnet'
   | 'compass'
+  | 'magnetic_dip_needle'
   | 'solenoid'
   | 'electromagnet'
   | 'iron_filings'
   | 'pickup_coil'
-  // Optics & Renewable Energy (6)
+  | 'earth_inductor'
+  | 'eddy_pendulum'
+  // Optics, Modern, Nuclear & Energy (18)
   | 'prism'
   | 'convex_lens'
+  | 'concave_mirror'
+  | 'diffraction_grating'
+  | 'color_filter'
   | 'laser_pointer'
   | 'polarizer'
+  | 'young_slit_screen'
+  | 'dielectric_slab'
+  | 'photoelectric_cell'
+  | 'npn_transistor'
+  | 'spectrum_tube'
+  | 'geiger_counter'
+  | 'radioactive_source'
+  | 'radiation_shield'
   | 'solar_panel'
-  | 'wind_turbine';
+  | 'wind_turbine'
+  | 'hydro_turbine';
 
 export type InstrumentCategory =
   | 'power'
@@ -116,6 +157,9 @@ export interface PlacedInstrument {
   slotIndex: number;
   rotationY: number;
   value: number;
+  /** Optional free-form continuous tabletop coordinates (overrides slotIndex when present) */
+  x?: number;
+  z?: number;
 }
 
 export interface BenchSlot {
@@ -169,6 +213,23 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     description: 'مصدر تيار مستمر متغير الجهد لتغذية الدوائر الكهربائية.',
     posOffset: [-0.45, 0.25, 0.56],
     negOffset: [0.45, 0.25, 0.56],
+  },
+  {
+    kind: 'high_voltage_psu',
+    name: 'مجهّز جهد عالي (EHT 0–5 kV)',
+    shortLabel: 'مجهز جهد عالي',
+    category: 'power',
+    categoryLabel: 'مصادر',
+    chapterRef: 'السادس العلمي ف6 وف8',
+    accent: '#f43f5e',
+    unitLabel: 'kV',
+    defaultValue: 2.5,
+    minValue: 0,
+    maxValue: 5,
+    stepValue: 0.5,
+    description: 'مصدر جهد عالي لتشغيل أنابيب التفريغ الغازي وفرجة الشرارة والكشاف.',
+    posOffset: [-0.46, 0.24, 0.54],
+    negOffset: [0.46, 0.24, 0.54],
   },
   {
     kind: 'battery_1_5v',
@@ -273,6 +334,57 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     negOffset: [0.45, 0.25, 0.45],
   },
   {
+    kind: 'signal_generator',
+    name: 'مولد إشارات وترددات (Signal Generator)',
+    shortLabel: 'مولد تردد',
+    category: 'power',
+    categoryLabel: 'مصادر',
+    chapterRef: 'السادس العلمي ف3',
+    accent: '#06b6d4',
+    unitLabel: 'Hz',
+    defaultValue: 50,
+    minValue: 10,
+    maxValue: 500,
+    stepValue: 10,
+    description: 'مصدر تيار متناوب متغير التردد لتجارب الرنين والرادة الحثية والسعوية.',
+    posOffset: [-0.46, 0.24, 0.54],
+    negOffset: [0.46, 0.24, 0.54],
+  },
+  {
+    kind: 'step_up_coil',
+    name: 'ملف إشعال رومكورف (جهد نبضي عالي)',
+    shortLabel: 'ملف رومكورف',
+    category: 'power',
+    categoryLabel: 'مصادر',
+    chapterRef: 'السادس العلمي ف2',
+    accent: '#f59e0b',
+    unitLabel: 'kV',
+    defaultValue: 3,
+    minValue: 1,
+    maxValue: 6,
+    stepValue: 0.5,
+    description: 'ملف حث متبادل يولد شرارة عالية الفولطية بين قطبيه النحاسيين.',
+    posOffset: [-0.52, 0.24, 0.42],
+    negOffset: [0.52, 0.24, 0.42],
+  },
+  {
+    kind: 'thermoelectric_gen',
+    name: 'مولد كهروحراري (تأثير سيبك)',
+    shortLabel: 'مولد حراري',
+    category: 'power',
+    categoryLabel: 'مصادر',
+    chapterRef: 'الفصل 4 و 5',
+    accent: '#fb923c',
+    unitLabel: 'mV',
+    defaultValue: 450,
+    minValue: 0,
+    maxValue: 1500,
+    stepValue: 50,
+    description: 'يولّد جهداً كهربائياً بالملي فولط من فرق درجات الحرارة بين لوحيه.',
+    posOffset: [-0.42, 0.22, 0.36],
+    negOffset: [0.42, 0.22, 0.36],
+  },
+  {
     kind: 'transformer',
     name: 'محولة كهربائية (قلب حديدي)',
     shortLabel: 'محولة',
@@ -290,7 +402,7 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     negOffset: [0.6, 0.25, 0.35],
   },
 
-  // ───────── 2. Measuring Instruments (7) ─────────
+  // ───────── 2. Measuring Instruments (15) ─────────
   {
     kind: 'ammeter',
     name: 'أميتر رقمي (Ammeter)',
@@ -309,6 +421,57 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     negOffset: [0.44, 0.24, 0.54],
   },
   {
+    kind: 'ac_ammeter',
+    name: 'أميتر تيار متناوب (AC RMS Ammeter)',
+    shortLabel: 'أميتر AC',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'السادس العلمي ف3',
+    accent: '#38bdf8',
+    unitLabel: 'A~',
+    defaultValue: 0,
+    minValue: 0,
+    maxValue: 15,
+    stepValue: 0.1,
+    description: 'يقيس المقدار المؤثر لشدة التيار المتناوب (Ieff) في دوائر AC.',
+    posOffset: [-0.44, 0.24, 0.54],
+    negOffset: [0.44, 0.24, 0.54],
+  },
+  {
+    kind: 'milliammeter',
+    name: 'ملي أميتر رقمي (Milliammeter)',
+    shortLabel: 'ملي أميتر',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'الفصل 3 والسادس ف6 وف7',
+    accent: '#14b8a6',
+    unitLabel: 'mA',
+    defaultValue: 0,
+    minValue: 0,
+    maxValue: 2000,
+    stepValue: 1,
+    description: 'يقيس التيارات الكهربائية الصغيرة بوحدة الملي أمبير (mA) بدقة عالية.',
+    posOffset: [-0.42, 0.24, 0.52],
+    negOffset: [0.42, 0.24, 0.52],
+  },
+  {
+    kind: 'microammeter',
+    name: 'مايكرو أميتر حساس (Microammeter)',
+    shortLabel: 'مايكرو أميتر',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'السادس العلمي ف6 وف7',
+    accent: '#10b981',
+    unitLabel: 'µA',
+    defaultValue: 0,
+    minValue: 0,
+    maxValue: 1000,
+    stepValue: 1,
+    description: 'مقياس فائق الحساسية لتيار الخلية الكهروضوئية وتيار القاعدة في الترانزستور (µA).',
+    posOffset: [-0.42, 0.24, 0.52],
+    negOffset: [0.42, 0.24, 0.52],
+  },
+  {
     kind: 'voltmeter',
     name: 'فولتميتر رقمي (DC Voltmeter)',
     shortLabel: 'فولتميتر',
@@ -324,6 +487,57 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     description: 'يقيس فرق الجهد الكهربائي بين نقطتين (يُربط على التوازي).',
     posOffset: [-0.46, 0.24, 0.56],
     negOffset: [0.46, 0.24, 0.56],
+  },
+  {
+    kind: 'millivoltmeter',
+    name: 'ملي فولتميتر رقمي (Millivoltmeter)',
+    shortLabel: 'ملي فولتميتر',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'الفصل 4 والسادس ف2',
+    accent: '#60a5fa',
+    unitLabel: 'mV',
+    defaultValue: 0,
+    minValue: 0,
+    maxValue: 5000,
+    stepValue: 10,
+    description: 'يقيس فروق الجهد الصغيرة والجهد المحتث بدقة الملي فولط (mV).',
+    posOffset: [-0.42, 0.24, 0.52],
+    negOffset: [0.42, 0.24, 0.52],
+  },
+  {
+    kind: 'ac_voltmeter',
+    name: 'فولتميتر تيار متناوب (AC RMS Voltmeter)',
+    shortLabel: 'فولتميتر AC',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'السادس العلمي ف3',
+    accent: '#22d3ee',
+    unitLabel: 'V~',
+    defaultValue: 0,
+    minValue: 0,
+    maxValue: 50,
+    stepValue: 0.5,
+    description: 'يقيس المقدار المؤثر للفولطية المتناوبة (Veff) بين طرفي الحمل أو المولد.',
+    posOffset: [-0.44, 0.24, 0.54],
+    negOffset: [0.44, 0.24, 0.54],
+  },
+  {
+    kind: 'kilovoltmeter',
+    name: 'كيلوفولتميتر للجهد العالي (kV Meter)',
+    shortLabel: 'كيلو فولتميتر',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'السادس العلمي ف6 وف8',
+    accent: '#f43f5e',
+    unitLabel: 'kV',
+    defaultValue: 0,
+    minValue: 0,
+    maxValue: 50,
+    stepValue: 0.5,
+    description: 'يقيس الفولطيات العالية بالكيلوفولط في دوائر التفريغ وفان دي غراف.',
+    posOffset: [-0.44, 0.24, 0.52],
+    negOffset: [0.44, 0.24, 0.52],
   },
   {
     kind: 'galvanometer',
@@ -375,6 +589,117 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     description: 'جهاز رقمي يعرض الجهد والتيار والمقاومة والقدرة معاً.',
     posOffset: [-0.36, 0.22, 0.5],
     negOffset: [0.36, 0.22, 0.5],
+  },
+  {
+    kind: 'wattmeter',
+    name: 'واطميتر لقياس القدرة الكهربائية (Wattmeter)',
+    shortLabel: 'واطميتر',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'الفصل 5',
+    accent: '#f43f5e',
+    unitLabel: 'W',
+    defaultValue: 0,
+    minValue: 0,
+    maxValue: 500,
+    stepValue: 1,
+    description: 'يقيس القدرة الكهربائية المستهلكة مباشرة وفق العلاقة P = I × V.',
+    posOffset: [-0.44, 0.24, 0.52],
+    negOffset: [0.44, 0.24, 0.52],
+  },
+  {
+    kind: 'capacitance_meter',
+    name: 'مقياس السعة الكهربائية (Capacitance Meter)',
+    shortLabel: 'مقياس السعة',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'السادس العلمي ف1',
+    accent: '#06b6d4',
+    unitLabel: 'µF',
+    defaultValue: 0,
+    minValue: 0,
+    maxValue: 500,
+    stepValue: 1,
+    description: 'يقيس السعة المكافئة للمتسعات المربوطة وتأثير العازل الكهربائي.',
+    posOffset: [-0.4, 0.24, 0.5],
+    negOffset: [0.4, 0.24, 0.5],
+  },
+  {
+    kind: 'teslameter',
+    name: 'تسلا ميتر لقياس المجال المغناطيسي (Gaussmeter)',
+    shortLabel: 'تسلا ميتر',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'الفصل 2 و 6 والسادس ف2',
+    accent: '#818cf8',
+    unitLabel: 'mT',
+    defaultValue: 0,
+    minValue: 0,
+    maxValue: 500,
+    stepValue: 1,
+    description: 'يقيس كثافة الفيض المغناطيسي (B) بالملي تسلا عند تقريبه من أي مغناطيس أو ملف.',
+  },
+  {
+    kind: 'frequency_meter',
+    name: 'مقياس التردد الرقمي (Frequency Meter)',
+    shortLabel: 'مقياس التردد',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'السادس العلمي ف3',
+    accent: '#22d3ee',
+    unitLabel: 'Hz',
+    defaultValue: 50,
+    minValue: 0,
+    maxValue: 500,
+    stepValue: 1,
+    description: 'يقيس تردد التيار المتناوب (Hz) الصادر من المولد أو مولد الإشارات.',
+    posOffset: [-0.42, 0.24, 0.5],
+    negOffset: [0.42, 0.24, 0.5],
+  },
+  {
+    kind: 'thermometer',
+    name: 'محرار رقمي بمزدوج حراري (°C)',
+    shortLabel: 'محرار رقمي',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'الفصل 5',
+    accent: '#fb923c',
+    unitLabel: '°C',
+    defaultValue: 25,
+    minValue: 0,
+    maxValue: 200,
+    stepValue: 1,
+    description: 'يرصد ارتفاع درجة الحرارة الناتجة عن الطاقة الحرارية (جول) في السخّان والمصابيح.',
+  },
+  {
+    kind: 'electrometer',
+    name: 'إلكترومتر رقمي للشحنة الساكنة (nC)',
+    shortLabel: 'إلكترومتر',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'الثالث المتوسط ف1',
+    accent: '#c084fc',
+    unitLabel: 'nC',
+    defaultValue: 0,
+    minValue: -200,
+    maxValue: 200,
+    stepValue: 1,
+    description: 'يقيس مقدار ونوع الشحنة الكهربائية الساكنة (+ أو −) بالنانوكولوم.',
+  },
+  {
+    kind: 'spectrometer',
+    name: 'مطياف ضوئي رقمي (Spectrometer)',
+    shortLabel: 'مطياف ضوئي',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'السادس العلمي ف8',
+    accent: '#a855f7',
+    unitLabel: 'nm',
+    defaultValue: 632,
+    minValue: 380,
+    maxValue: 750,
+    stepValue: 5,
+    description: 'يقيس الطول الموجي (nm) للضوء الساقط من الليزر أو أنبوب الطيف.',
   },
   {
     kind: 'oscilloscope',
@@ -447,6 +772,23 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     negOffset: [0.62, 0.24, 0.3],
   },
   {
+    kind: 'potentiometer',
+    name: 'مجزئ جهد دوار دقيق (Potentiometer)',
+    shortLabel: 'مجزئ جهد',
+    category: 'circuit',
+    categoryLabel: 'دارة وأحمال',
+    chapterRef: 'الفصل 3',
+    accent: '#38bdf8',
+    unitLabel: 'Ω',
+    defaultValue: 20,
+    minValue: 1,
+    maxValue: 100,
+    stepValue: 1,
+    description: 'مقاومة دوارة بثلاثة أطراف لضبط المقاومة وفرق الجهد بدقة.',
+    posOffset: [-0.42, 0.2, 0.36],
+    negOffset: [0.42, 0.2, 0.36],
+  },
+  {
     kind: 'fixed_resistor',
     name: 'مقاومة كربونية ثابتة (10 Ω)',
     shortLabel: 'مقاومة 10Ω',
@@ -479,6 +821,23 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     description: 'تخزن الطاقة الكهربائية بشكل شحنة على لوحيها.',
     posOffset: [-0.28, 0.25, 0.56],
     negOffset: [0.28, 0.25, 0.56],
+  },
+  {
+    kind: 'capacitor_bank',
+    name: 'مجموعة متسعات سعة عالية (Bank)',
+    shortLabel: 'بنك متسعات',
+    category: 'circuit',
+    categoryLabel: 'دارة وأحمال',
+    chapterRef: 'السادس العلمي ف1',
+    accent: '#0ea5e9',
+    unitLabel: 'µF',
+    defaultValue: 220,
+    minValue: 100,
+    maxValue: 1000,
+    stepValue: 20,
+    description: 'لوح يضم 3 متسعات مربوطة معاً للحصول على سعة مكافئة كبيرة.',
+    posOffset: [-0.52, 0.22, 0.36],
+    negOffset: [0.52, 0.22, 0.36],
   },
   {
     kind: 'parallel_plate_cap',
@@ -566,6 +925,23 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     negOffset: [0.42, 0.24, 0.25],
   },
   {
+    kind: 'relay_switch',
+    name: 'مرحّل كهرومغناطيسي (Relay Switch)',
+    shortLabel: 'مرحّل',
+    category: 'circuit',
+    categoryLabel: 'دارة وأحمال',
+    chapterRef: 'الفصل 6',
+    accent: '#38bdf8',
+    unitLabel: 'حالة',
+    defaultValue: 1,
+    minValue: 0,
+    maxValue: 1,
+    stepValue: 1,
+    description: 'مفتاح كهرومغناطيسي يُغلق ويُفتح تلقائياً بالملف والمغناطيس الكهربائي.',
+    posOffset: [-0.46, 0.22, 0.36],
+    negOffset: [0.46, 0.22, 0.36],
+  },
+  {
     kind: 'fuse_holder',
     name: 'فاصم أمان زجاجي (Fuse)',
     shortLabel: 'فاصم أمان',
@@ -617,6 +993,40 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     negOffset: [0.42, 0.2, 0.25],
   },
   {
+    kind: 'neon_lamp',
+    name: 'مصباح تفريغ نيون (Neon Bulb)',
+    shortLabel: 'مصباح نيون',
+    category: 'circuit',
+    categoryLabel: 'دارة وأحمال',
+    chapterRef: 'السادس العلمي ف2 وف8',
+    accent: '#fb923c',
+    unitLabel: 'Ω',
+    defaultValue: 15,
+    minValue: 5,
+    maxValue: 40,
+    stepValue: 1,
+    description: 'مصباح نيون يتوهج بالبرتقالي الساطع عند وصول جهد الحث الذاتي أو الدارة.',
+    posOffset: [-0.36, 0.2, 0.28],
+    negOffset: [0.36, 0.2, 0.28],
+  },
+  {
+    kind: 'spark_gap',
+    name: 'فرجة شرارة كهربائية (Spark Gap)',
+    shortLabel: 'فرجة شرارة',
+    category: 'circuit',
+    categoryLabel: 'دارة وأحمال',
+    chapterRef: 'السادس العلمي ف4',
+    accent: '#38bdf8',
+    unitLabel: 'mm',
+    defaultValue: 6,
+    minValue: 2,
+    maxValue: 20,
+    stepValue: 1,
+    description: 'تُظهر تفريغ شرارة كهربائية زرقاء متوهجة بين كرتين نحاسيتين عند الجهد العالي.',
+    posOffset: [-0.52, 0.22, 0.28],
+    negOffset: [0.52, 0.22, 0.28],
+  },
+  {
     kind: 'led_diode',
     name: 'ثنائي باعث للضوء (LED)',
     shortLabel: 'مصباح LED',
@@ -649,6 +1059,23 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     description: 'يسمح بمرور التيار في الانحياز الأمامي (1) ويمنعه في العكسي (0).',
     posOffset: [-0.52, 0.26, 0],
     negOffset: [0.52, 0.26, 0],
+  },
+  {
+    kind: 'bridge_rectifier',
+    name: 'مقنطر تقويم موجة كاملة (Bridge Rectifier)',
+    shortLabel: 'مقوم موجة',
+    category: 'circuit',
+    categoryLabel: 'دارة وأحمال',
+    chapterRef: 'السادس العلمي ف7',
+    accent: '#818cf8',
+    unitLabel: 'Ω',
+    defaultValue: 2,
+    minValue: 1,
+    maxValue: 10,
+    stepValue: 1,
+    description: 'أربعة ثنائيات بلورية لتحويل التيار المتناوب إلى تيار مقوّم موجة كاملة.',
+    posOffset: [-0.52, 0.22, 0.34],
+    negOffset: [0.52, 0.22, 0.34],
   },
   {
     kind: 'dc_motor',
@@ -766,6 +1193,21 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     description: 'تشحن سالباً عند دلكها بالصوف وتُفرّج ورقتي الكشاف عند تقريبها.',
   },
   {
+    kind: 'ebonite_rod',
+    name: 'ساق أبونيت / بلاستك مشحونة (−)',
+    shortLabel: 'ساق أبونيت (−)',
+    category: 'electrostatics',
+    categoryLabel: 'ساكنة',
+    chapterRef: 'الفصل 1',
+    accent: '#64748b',
+    unitLabel: 'µC',
+    defaultValue: -10,
+    minValue: -16,
+    maxValue: 0,
+    stepValue: 1,
+    description: 'تكتسب شحنة سالبة قوية عند دلكها بالفرو لشحن الكشاف بالتماس أو الحث.',
+  },
+  {
     kind: 'glass_rod',
     name: 'ساق زجاج مشحونة (+)',
     shortLabel: 'ساق زجاج (+)',
@@ -794,6 +1236,21 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     maxValue: 10,
     stepValue: 1,
     description: 'تُستخدم في تجارب الشحن بالدلك مع ساق الزجاج أو المطاط.',
+  },
+  {
+    kind: 'fur_cloth',
+    name: 'قطعة فرو ناعم للدلك (−)',
+    shortLabel: 'قطعة فرو',
+    category: 'electrostatics',
+    categoryLabel: 'ساكنة',
+    chapterRef: 'الفصل 1',
+    accent: '#d97706',
+    unitLabel: 'شحن',
+    defaultValue: 7,
+    minValue: 0,
+    maxValue: 12,
+    stepValue: 1,
+    description: 'تُستخدم لدلك ساق المطاط والأبونيت لإكسابهما شحنة سالبة وفيرة.',
   },
   {
     kind: 'van_de_graaff',
@@ -856,6 +1313,21 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     maxValue: 180,
     stepValue: 5,
     description: 'تدور إبرتها تلقائياً نحو اتجاه المجال المغناطيسي لأي مغناطيس أو ملف قريب.',
+  },
+  {
+    kind: 'magnetic_dip_needle',
+    name: 'إبرة ميل مغناطيسي عمودية (Dip Needle)',
+    shortLabel: 'إبرة ميل',
+    category: 'magnetism',
+    categoryLabel: 'مغناطيسية',
+    chapterRef: 'الفصل 2 و 6',
+    accent: '#f43f5e',
+    unitLabel: '°',
+    defaultValue: 0,
+    minValue: -90,
+    maxValue: 90,
+    stepValue: 5,
+    description: 'تميل إبرتها عمودياً تبعاً لمركبة المجال المغناطيسي القريب.',
   },
   {
     kind: 'solenoid',
@@ -923,6 +1395,23 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     posOffset: [-0.52, 0.24, 0.34],
     negOffset: [0.52, 0.24, 0.34],
   },
+  {
+    kind: 'earth_inductor',
+    name: 'حلقة حث دوارة (Earth Inductor)',
+    shortLabel: 'حلقة دوارة',
+    category: 'magnetism',
+    categoryLabel: 'مغناطيسية',
+    chapterRef: 'السادس العلمي ف2',
+    accent: '#f59e0b',
+    unitLabel: 'RPM',
+    defaultValue: 90,
+    minValue: 0,
+    maxValue: 240,
+    stepValue: 15,
+    description: 'ملف دائري يدور لقطع خطوط الفيض المغناطيسي وتوليد قوة دافعة محتثة.',
+    posOffset: [-0.46, 0.22, 0.36],
+    negOffset: [0.46, 0.22, 0.36],
+  },
 
   // ───────── 6. Optics & Renewable Energy (6) ─────────
   {
@@ -954,6 +1443,51 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     maxValue: 30,
     stepValue: 1,
     description: 'عدسة لامة لتركيز الأشعة الضوئية وتجارب البصريات.',
+  },
+  {
+    kind: 'concave_mirror',
+    name: 'مرآة مقعرة عاكسة على حامل',
+    shortLabel: 'مرآة مقعرة',
+    category: 'optics_energy',
+    categoryLabel: 'بصريات وطاقة',
+    chapterRef: 'البصريات الهندسية',
+    accent: '#e2e8f0',
+    unitLabel: 'cm',
+    defaultValue: 15,
+    minValue: 5,
+    maxValue: 30,
+    stepValue: 1,
+    description: 'مرآة كروية عاكسة لجمع الأشعة الضوئية في البؤرة الحقيقية.',
+  },
+  {
+    kind: 'diffraction_grating',
+    name: 'محزوز حيود ضوئي دقيق',
+    shortLabel: 'محزوز حيود',
+    category: 'optics_energy',
+    categoryLabel: 'بصريات وطاقة',
+    chapterRef: 'السادس العلمي ف5',
+    accent: '#c084fc',
+    unitLabel: 'l/mm',
+    defaultValue: 600,
+    minValue: 100,
+    maxValue: 1200,
+    stepValue: 100,
+    description: 'يحلل الضوء بدقة عالية ويُظهر أهداب الحيود لقياس الطول الموجي.',
+  },
+  {
+    kind: 'color_filter',
+    name: 'مرشح ضوئي ملون (RGB Filter)',
+    shortLabel: 'مرشح ضوئي',
+    category: 'optics_energy',
+    categoryLabel: 'بصريات وطاقة',
+    chapterRef: 'السادس العلمي ف5 وف6',
+    accent: '#ef4444',
+    unitLabel: 'لون',
+    defaultValue: 1,
+    minValue: 1,
+    maxValue: 3,
+    stepValue: 1,
+    description: 'مرشح يمرر الأحمر (1) أو الأخضر (2) أو البنفسجي/الأزرق (3) لاختبار تردد العتبة.',
   },
   {
     kind: 'laser_pointer',
@@ -1019,6 +1553,181 @@ export const INSTRUMENT_CATALOG: InstrumentCatalogItem[] = [
     posOffset: [-0.3, 0.2, 0.25],
     negOffset: [0.3, 0.2, 0.25],
   },
+  {
+    kind: 'pith_balls',
+    name: 'كراتا نخاع البيلسان المعلقة',
+    shortLabel: 'كرات البيلسان',
+    category: 'electrostatics',
+    categoryLabel: 'ساكنة',
+    chapterRef: 'الثالث المتوسط ف1',
+    accent: '#fde047',
+    unitLabel: '°',
+    defaultValue: 25,
+    minValue: 0,
+    maxValue: 55,
+    stepValue: 5,
+    description: 'كرات خفيفة معلقة بخيط حريري لإثبات التجاذب والتنافر الكهربائي.',
+  },
+  {
+    kind: 'dielectric_slab',
+    name: 'لوح عازل كهربائي للمتسعة (k)',
+    shortLabel: 'عازل المتسعة',
+    category: 'circuit',
+    categoryLabel: 'دارة وأحمال',
+    chapterRef: 'السادس العلمي ف1',
+    accent: '#38bdf8',
+    unitLabel: 'k',
+    defaultValue: 4,
+    minValue: 1,
+    maxValue: 10,
+    stepValue: 0.5,
+    description: 'يُدخل بين صفيحتي المتسعة لزيادة السعة وفق العلاقة Ck = k · C.',
+  },
+  {
+    kind: 'eddy_pendulum',
+    name: 'بندول التيارات الدوامة (صفيحة مشقوقة/صماء)',
+    shortLabel: 'بندول الدوامة',
+    category: 'magnetism',
+    categoryLabel: 'مغناطيسية',
+    chapterRef: 'السادس العلمي ف2',
+    accent: '#f59e0b',
+    unitLabel: 'حالة',
+    defaultValue: 1,
+    minValue: 0,
+    maxValue: 1,
+    stepValue: 1,
+    description: 'صفيحة تتأرجح بين قطبي مغناطيس لتوضيح كبح التيارات الدوامة.',
+  },
+  {
+    kind: 'young_slit_screen',
+    name: 'لوح شقّي يونك وشاشة التداخل',
+    shortLabel: 'شقّا يونك',
+    category: 'optics_energy',
+    categoryLabel: 'بصريات وطاقة',
+    chapterRef: 'السادس العلمي ف5',
+    accent: '#22d3ee',
+    unitLabel: 'mm',
+    defaultValue: 0.4,
+    minValue: 0.1,
+    maxValue: 1.0,
+    stepValue: 0.1,
+    description: 'يُظهر أهداب التداخل البناء والائتلافي عند سقوط ضوء الليزر المتشاكه.',
+  },
+  {
+    kind: 'photoelectric_cell',
+    name: 'خلية كهروضوئية مفرغة',
+    shortLabel: 'خلية كهروضوئية',
+    category: 'optics_energy',
+    categoryLabel: 'بصريات وطاقة',
+    chapterRef: 'السادس العلمي ف6',
+    accent: '#38bdf8',
+    unitLabel: 'V',
+    defaultValue: 0.5,
+    minValue: 0,
+    maxValue: 5,
+    stepValue: 0.2,
+    description: 'تبعث إلكترونات ضوئية من الباعث عند سقوط ضوء بتردد يفوق العتبة.',
+    posOffset: [-0.46, 0.22, 0.34],
+    negOffset: [0.46, 0.22, 0.34],
+  },
+  {
+    kind: 'npn_transistor',
+    name: 'ترانزستور مضخم (NPN)',
+    shortLabel: 'ترانزستور NPN',
+    category: 'circuit',
+    categoryLabel: 'دارة وأحمال',
+    chapterRef: 'السادس العلمي ف7',
+    accent: '#60a5fa',
+    unitLabel: 'µA',
+    defaultValue: 40,
+    minValue: 0,
+    maxValue: 100,
+    stepValue: 5,
+    description: 'تضخيم الإشارة الكهربائية والتحكم بتيار الجامع Ic عبر تيار القاعدة Ib.',
+    posOffset: [-0.46, 0.2, 0.3],
+    negOffset: [0.46, 0.2, 0.3],
+  },
+  {
+    kind: 'spectrum_tube',
+    name: 'أنبوبة تفريغ غاز الهيدروجين (الطيف)',
+    shortLabel: 'أنبوب طيف H₂',
+    category: 'optics_energy',
+    categoryLabel: 'بصريات وطاقة',
+    chapterRef: 'السادس العلمي ف8',
+    accent: '#a855f7',
+    unitLabel: '%',
+    defaultValue: 85,
+    minValue: 10,
+    maxValue: 100,
+    stepValue: 5,
+    description: 'تصدر الطيف الخطي المميز لذرة الهيدروجين عند التفريغ الكهربائي.',
+    posOffset: [-0.55, 0.2, 0.3],
+    negOffset: [0.55, 0.2, 0.3],
+  },
+  {
+    kind: 'geiger_counter',
+    name: 'عداد كايكر-مولر للإشعاع النووي',
+    shortLabel: 'عداد كايكر',
+    category: 'meters',
+    categoryLabel: 'قياس',
+    chapterRef: 'السادس العلمي ف9',
+    accent: '#facc15',
+    unitLabel: 'CPM',
+    defaultValue: 420,
+    minValue: 0,
+    maxValue: 1500,
+    stepValue: 20,
+    description: 'يرصد جسيمات ألفا α وبيتا β وأشعة جاما γ بوحدة نبضة/دقيقة.',
+    posOffset: [-0.44, 0.24, 0.5],
+    negOffset: [0.44, 0.24, 0.5],
+  },
+  {
+    kind: 'radiation_shield',
+    name: 'درع امتصاص إشعاع (ورق / ألمنيوم / رصاص)',
+    shortLabel: 'درع إشعاع',
+    category: 'optics_energy',
+    categoryLabel: 'بصريات وطاقة',
+    chapterRef: 'السادس العلمي ف9',
+    accent: '#94a3b8',
+    unitLabel: 'نوع',
+    defaultValue: 2,
+    minValue: 1,
+    maxValue: 3,
+    stepValue: 1,
+    description: 'حاجز ورقي (1) أو ألمنيوم (2) أو رصاص (3) لدراسة نفاذية الإشعاع.',
+  },
+  {
+    kind: 'radioactive_source',
+    name: 'عينة مصدر مشع محمية (α · β · γ)',
+    shortLabel: 'مصدر مشع',
+    category: 'optics_energy',
+    categoryLabel: 'بصريات وطاقة',
+    chapterRef: 'السادس العلمي ف9',
+    accent: '#eab308',
+    unitLabel: 'نوع',
+    defaultValue: 2,
+    minValue: 1,
+    maxValue: 3,
+    stepValue: 1,
+    description: 'مصدر ألفا (1) أو بيتا (2) أو جاما (3) يرفع قراءة عداد كايكر ويتأثر بالدروع.',
+  },
+  {
+    kind: 'hydro_turbine',
+    name: 'عنفة مائية (توربين طاقة مائية)',
+    shortLabel: 'توربين مائي',
+    category: 'optics_energy',
+    categoryLabel: 'بصريات وطاقة',
+    chapterRef: 'الثالث المتوسط ف8',
+    accent: '#0ea5e9',
+    unitLabel: 'm',
+    defaultValue: 50,
+    minValue: 10,
+    maxValue: 100,
+    stepValue: 5,
+    description: 'يحول طاقة تدفق المياه الكامنة إلى كهرباء نظيفة.',
+    posOffset: [-0.36, 0.2, 0.3],
+    negOffset: [0.36, 0.2, 0.3],
+  },
 ];
 
 export const INSTRUMENT_MAP: Record<InstrumentKind, InstrumentCatalogItem> = INSTRUMENT_CATALOG.reduce(
@@ -1031,18 +1740,25 @@ export const INSTRUMENT_MAP: Record<InstrumentKind, InstrumentCatalogItem> = INS
 
 export const POWER_SOURCE_KINDS: Set<InstrumentKind> = new Set([
   'psu',
+  'high_voltage_psu',
   'battery_1_5v',
   'battery_9v',
   'car_battery',
   'lemon_cell',
   'hand_generator',
   'ac_generator',
+  'signal_generator',
+  'step_up_coil',
+  'thermoelectric_gen',
   'solar_panel',
   'wind_turbine',
+  'hydro_turbine',
 ]);
 
 export const LOAD_RESISTANCE_MAP: Partial<Record<InstrumentKind, number>> = {
   bulb: 6,
+  neon_lamp: 15,
+  spark_gap: 10,
   led_diode: 12,
   dc_motor: 5,
   fan_load: 6,
@@ -1051,21 +1767,34 @@ export const LOAD_RESISTANCE_MAP: Partial<Record<InstrumentKind, number>> = {
   solenoid: 4,
   electromagnet: 4,
   inductor_coil: 2,
+  earth_inductor: 3,
+  bridge_rectifier: 2,
+  spectrum_tube: 14,
+  npn_transistor: 8,
+  photoelectric_cell: 12,
 };
 
 export const SWITCH_KINDS: Set<InstrumentKind> = new Set([
   'knife_switch',
   'switch_3way',
   'push_button',
+  'relay_switch',
   'pn_diode',
 ]);
+
+export function getItemXZ(item: PlacedInstrument): [number, number] {
+  if (typeof item.x === 'number' && typeof item.z === 'number') {
+    return [item.x, item.z];
+  }
+  const slot = BENCH_SLOTS[item.slotIndex];
+  return slot ? [slot.x, slot.z] : [0, 0];
+}
 
 export function getTerminalWorldPos(
   item: PlacedInstrument,
   terminal: WireTerminal
 ): [number, number, number] {
-  const slot = BENCH_SLOTS[item.slotIndex];
-  if (!slot) return [0, 0.28, 0];
+  const [ix, iz] = getItemXZ(item);
   const spec = INSTRUMENT_MAP[item.kind];
   const local: [number, number, number] =
     terminal === 'pos'
@@ -1077,5 +1806,569 @@ export function getTerminalWorldPos(
   const sin = Math.sin(item.rotationY);
   const rx = local[0] * cos + local[2] * sin;
   const rz = -local[0] * sin + local[2] * cos;
-  return [slot.x + rx, local[1], slot.z + rz];
+  return [ix + rx, local[1], iz + rz];
 }
+
+export function getCompatibleAdditions(kind: InstrumentKind): InstrumentKind[] {
+  let candidates: InstrumentKind[];
+  switch (kind) {
+    case 'psu':
+    case 'battery_1_5v':
+    case 'battery_9v':
+    case 'car_battery':
+    case 'hand_generator':
+      candidates = [
+        'bulb',
+        'knife_switch',
+        'ammeter',
+        'milliammeter',
+        'voltmeter',
+        'millivoltmeter',
+        'wattmeter',
+        'resistor_box',
+        'rheostat',
+        'potentiometer',
+        'dc_motor',
+        'heater_coil',
+        'fuse_holder',
+        'relay_switch',
+      ];
+      break;
+    case 'high_voltage_psu':
+    case 'step_up_coil':
+      candidates = [
+        'spark_gap',
+        'neon_lamp',
+        'spectrum_tube',
+        'kilovoltmeter',
+        'electroscope',
+        'electrometer',
+        'metal_sphere',
+        'knife_switch',
+        'milliammeter',
+        'oscilloscope',
+        'spectrometer',
+        'fuse_holder',
+      ];
+      break;
+    case 'thermoelectric_gen':
+      candidates = [
+        'millivoltmeter',
+        'milliammeter',
+        'microammeter',
+        'galvanometer',
+        'thermometer',
+        'heater_coil',
+        'led_diode',
+        'knife_switch',
+        'wattmeter',
+        'multimeter',
+      ];
+      break;
+    case 'lemon_cell':
+      candidates = [
+        'millivoltmeter',
+        'milliammeter',
+        'microammeter',
+        'galvanometer',
+        'led_diode',
+        'knife_switch',
+        'voltmeter',
+        'multimeter',
+        'buzzer',
+        'fixed_resistor',
+      ];
+      break;
+    case 'ac_generator':
+    case 'signal_generator':
+      candidates = [
+        'oscilloscope',
+        'frequency_meter',
+        'ac_ammeter',
+        'ac_voltmeter',
+        'transformer',
+        'bridge_rectifier',
+        'inductor_coil',
+        'capacitor',
+        'capacitor_bank',
+        'milliammeter',
+        'wattmeter',
+        'bulb',
+        'neon_lamp',
+        'knife_switch',
+      ];
+      break;
+    case 'transformer':
+      candidates = [
+        'ac_generator',
+        'signal_generator',
+        'ac_voltmeter',
+        'ac_ammeter',
+        'voltmeter',
+        'millivoltmeter',
+        'ammeter',
+        'oscilloscope',
+        'frequency_meter',
+        'bridge_rectifier',
+        'bulb',
+        'neon_lamp',
+      ];
+      break;
+    case 'ammeter':
+    case 'ac_ammeter':
+    case 'milliammeter':
+    case 'microammeter':
+    case 'voltmeter':
+    case 'ac_voltmeter':
+    case 'millivoltmeter':
+    case 'kilovoltmeter':
+    case 'ohmmeter':
+    case 'multimeter':
+    case 'wattmeter':
+      candidates = [
+        'psu',
+        'signal_generator',
+        'battery_9v',
+        'bulb',
+        'neon_lamp',
+        'resistor_box',
+        'rheostat',
+        'potentiometer',
+        'knife_switch',
+        'heater_coil',
+        'dc_motor',
+        'capacitor',
+        'inductor_coil',
+        'fuse_holder',
+      ];
+      break;
+    case 'capacitance_meter':
+      candidates = [
+        'capacitor',
+        'capacitor_bank',
+        'parallel_plate_cap',
+        'dielectric_slab',
+        'psu',
+        'switch_3way',
+        'voltmeter',
+        'millivoltmeter',
+        'resistor_box',
+        'oscilloscope',
+      ];
+      break;
+    case 'teslameter':
+      candidates = [
+        'bar_magnet',
+        'horseshoe_magnet',
+        'solenoid',
+        'electromagnet',
+        'compass',
+        'magnetic_dip_needle',
+        'iron_filings',
+        'pickup_coil',
+        'earth_inductor',
+        'psu',
+        'ammeter',
+      ];
+      break;
+    case 'frequency_meter':
+      candidates = [
+        'signal_generator',
+        'ac_generator',
+        'oscilloscope',
+        'ac_voltmeter',
+        'ac_ammeter',
+        'inductor_coil',
+        'capacitor',
+        'capacitor_bank',
+        'bridge_rectifier',
+        'bulb',
+      ];
+      break;
+    case 'thermometer':
+      candidates = [
+        'heater_coil',
+        'bulb',
+        'thermoelectric_gen',
+        'psu',
+        'wattmeter',
+        'ammeter',
+        'voltmeter',
+        'resistor_box',
+        'rheostat',
+        'knife_switch',
+      ];
+      break;
+    case 'electrometer':
+      candidates = [
+        'electroscope',
+        'van_de_graaff',
+        'metal_sphere',
+        'glass_rod',
+        'rubber_rod',
+        'ebonite_rod',
+        'silk_cloth',
+        'fur_cloth',
+        'pith_balls',
+        'kilovoltmeter',
+      ];
+      break;
+    case 'spectrometer':
+      candidates = [
+        'spectrum_tube',
+        'laser_pointer',
+        'prism',
+        'diffraction_grating',
+        'color_filter',
+        'convex_lens',
+        'lux_meter',
+        'photoelectric_cell',
+        'high_voltage_psu',
+        'young_slit_screen',
+      ];
+      break;
+    case 'galvanometer':
+      candidates = [
+        'pickup_coil',
+        'earth_inductor',
+        'bar_magnet',
+        'horseshoe_magnet',
+        'lemon_cell',
+        'thermoelectric_gen',
+        'solenoid',
+        'milliammeter',
+        'microammeter',
+        'knife_switch',
+        'push_button',
+      ];
+      break;
+    case 'oscilloscope':
+      candidates = [
+        'signal_generator',
+        'ac_generator',
+        'frequency_meter',
+        'bridge_rectifier',
+        'pn_diode',
+        'inductor_coil',
+        'capacitor',
+        'capacitor_bank',
+        'ac_voltmeter',
+        'ac_ammeter',
+        'transformer',
+        'npn_transistor',
+      ];
+      break;
+    case 'lux_meter':
+      candidates = [
+        'laser_pointer',
+        'bulb',
+        'neon_lamp',
+        'polarizer',
+        'color_filter',
+        'convex_lens',
+        'concave_mirror',
+        'solar_panel',
+        'photoelectric_cell',
+        'spectrometer',
+      ];
+      break;
+    case 'bulb':
+    case 'neon_lamp':
+    case 'spark_gap':
+    case 'led_diode':
+    case 'dc_motor':
+    case 'fan_load':
+    case 'buzzer':
+      candidates = [
+        'psu',
+        'high_voltage_psu',
+        'battery_9v',
+        'knife_switch',
+        'relay_switch',
+        'push_button',
+        'ammeter',
+        'milliammeter',
+        'voltmeter',
+        'wattmeter',
+        'resistor_box',
+        'fuse_holder',
+      ];
+      break;
+    case 'heater_coil':
+      candidates = [
+        'psu',
+        'car_battery',
+        'thermometer',
+        'thermoelectric_gen',
+        'wattmeter',
+        'ammeter',
+        'voltmeter',
+        'knife_switch',
+        'resistor_box',
+        'fuse_holder',
+      ];
+      break;
+    case 'resistor_box':
+    case 'rheostat':
+    case 'potentiometer':
+    case 'fixed_resistor':
+      candidates = [
+        'psu',
+        'ammeter',
+        'milliammeter',
+        'voltmeter',
+        'millivoltmeter',
+        'ohmmeter',
+        'wattmeter',
+        'bulb',
+        'knife_switch',
+        'capacitor',
+        'thermometer',
+      ];
+      break;
+    case 'knife_switch':
+    case 'switch_3way':
+    case 'push_button':
+    case 'relay_switch':
+    case 'fuse_holder':
+    case 'circuit_breaker':
+      candidates = [
+        'psu',
+        'bulb',
+        'ammeter',
+        'milliammeter',
+        'voltmeter',
+        'wattmeter',
+        'resistor_box',
+        'capacitor',
+        'dc_motor',
+        'heater_coil',
+        'electromagnet',
+        'buzzer',
+      ];
+      break;
+    case 'capacitor':
+    case 'capacitor_bank':
+    case 'parallel_plate_cap':
+      candidates = [
+        'capacitance_meter',
+        'dielectric_slab',
+        'psu',
+        'signal_generator',
+        'switch_3way',
+        'voltmeter',
+        'millivoltmeter',
+        'oscilloscope',
+        'resistor_box',
+        'bulb',
+        'ammeter',
+      ];
+      break;
+    case 'dielectric_slab':
+      candidates = ['parallel_plate_cap', 'capacitor_bank', 'capacitance_meter', 'voltmeter', 'millivoltmeter', 'psu', 'electrometer'];
+      break;
+    case 'inductor_coil':
+      candidates = [
+        'signal_generator',
+        'ac_generator',
+        'frequency_meter',
+        'ac_ammeter',
+        'ac_voltmeter',
+        'oscilloscope',
+        'teslameter',
+        'neon_lamp',
+        'bulb',
+        'compass',
+        'capacitor',
+      ];
+      break;
+    case 'pn_diode':
+    case 'bridge_rectifier':
+    case 'npn_transistor':
+      candidates = [
+        'signal_generator',
+        'ac_generator',
+        'psu',
+        'milliammeter',
+        'microammeter',
+        'oscilloscope',
+        'voltmeter',
+        'led_diode',
+        'bulb',
+        'capacitor',
+        'fixed_resistor',
+        'potentiometer',
+      ];
+      break;
+    case 'electroscope':
+    case 'van_de_graaff':
+    case 'metal_sphere':
+    case 'pith_balls':
+      candidates = [
+        'electrometer',
+        'kilovoltmeter',
+        'glass_rod',
+        'rubber_rod',
+        'ebonite_rod',
+        'silk_cloth',
+        'fur_cloth',
+        'electroscope',
+        'metal_sphere',
+        'pith_balls',
+        'spark_gap',
+      ];
+      break;
+    case 'glass_rod':
+    case 'rubber_rod':
+    case 'ebonite_rod':
+    case 'silk_cloth':
+    case 'fur_cloth':
+      candidates = [
+        'electroscope',
+        'electrometer',
+        'silk_cloth',
+        'fur_cloth',
+        'metal_sphere',
+        'pith_balls',
+        'van_de_graaff',
+        'glass_rod',
+        'ebonite_rod',
+      ];
+      break;
+    case 'bar_magnet':
+    case 'horseshoe_magnet':
+      candidates = [
+        'teslameter',
+        'compass',
+        'magnetic_dip_needle',
+        'iron_filings',
+        'pickup_coil',
+        'earth_inductor',
+        'galvanometer',
+        'milliammeter',
+        'eddy_pendulum',
+        'solenoid',
+      ];
+      break;
+    case 'compass':
+    case 'magnetic_dip_needle':
+    case 'iron_filings':
+      candidates = [
+        'bar_magnet',
+        'horseshoe_magnet',
+        'teslameter',
+        'solenoid',
+        'electromagnet',
+        'psu',
+        'knife_switch',
+        'earth_inductor',
+      ];
+      break;
+    case 'solenoid':
+    case 'electromagnet':
+    case 'pickup_coil':
+    case 'earth_inductor':
+    case 'eddy_pendulum':
+      candidates = [
+        'teslameter',
+        'bar_magnet',
+        'horseshoe_magnet',
+        'galvanometer',
+        'milliammeter',
+        'microammeter',
+        'psu',
+        'knife_switch',
+        'compass',
+        'magnetic_dip_needle',
+        'iron_filings',
+        'oscilloscope',
+      ];
+      break;
+    case 'laser_pointer':
+    case 'prism':
+    case 'convex_lens':
+    case 'concave_mirror':
+    case 'diffraction_grating':
+    case 'color_filter':
+    case 'polarizer':
+    case 'young_slit_screen':
+      candidates = [
+        'prism',
+        'convex_lens',
+        'concave_mirror',
+        'diffraction_grating',
+        'color_filter',
+        'polarizer',
+        'young_slit_screen',
+        'spectrometer',
+        'lux_meter',
+        'photoelectric_cell',
+        'solar_panel',
+        'laser_pointer',
+      ];
+      break;
+    case 'photoelectric_cell':
+    case 'spectrum_tube':
+      candidates = [
+        'laser_pointer',
+        'high_voltage_psu',
+        'microammeter',
+        'milliammeter',
+        'millivoltmeter',
+        'spectrometer',
+        'color_filter',
+        'lux_meter',
+        'prism',
+        'diffraction_grating',
+        'psu',
+      ];
+      break;
+    case 'geiger_counter':
+    case 'radioactive_source':
+    case 'radiation_shield':
+      candidates = [
+        'radioactive_source',
+        'radiation_shield',
+        'geiger_counter',
+        'spectrum_tube',
+        'high_voltage_psu',
+        'psu',
+        'oscilloscope',
+        'milliammeter',
+      ];
+      break;
+    case 'solar_panel':
+    case 'wind_turbine':
+    case 'hydro_turbine':
+      candidates = [
+        'bulb',
+        'led_diode',
+        'dc_motor',
+        'fan_load',
+        'voltmeter',
+        'millivoltmeter',
+        'milliammeter',
+        'wattmeter',
+        'laser_pointer',
+        'lux_meter',
+        'capacitor_bank',
+      ];
+      break;
+    default:
+      candidates = [
+        'psu',
+        'bulb',
+        'ammeter',
+        'milliammeter',
+        'voltmeter',
+        'millivoltmeter',
+        'wattmeter',
+        'knife_switch',
+        'resistor_box',
+        'oscilloscope',
+      ];
+      break;
+  }
+  return candidates.filter((k) => k !== kind && Boolean(INSTRUMENT_MAP[k])).slice(0, 14);
+}
+

@@ -147,19 +147,19 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
   return (
     <section
       id="laws-smart-assistant"
-      className="overflow-hidden rounded-2xl border border-amber-500/30 bg-[#0b192e] shadow-xl"
+      className="overflow-hidden rounded-2xl border-2 border-slate-200 bg-white shadow-md"
     >
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-500/15 bg-[#0f223d] px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-[#e8f0fe] px-4 py-3.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950 shadow-md">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2563eb] text-white shadow-md">
             <Bot className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-extrabold text-white sm:text-base">
+            <h2 className="truncate text-sm font-extrabold text-[#0f172a] sm:text-base">
               المساعد الذكي لقسم القوانين والمسائل
             </h2>
-            <p className="truncate text-[11px] text-amber-300/90">
+            <p className="truncate text-[11px] text-amber-700/90">
               يبسّط الخطوات الرياضية والفيزيائية لمستوى الثالث المتوسط (المنهج العراقي)
             </p>
           </div>
@@ -170,7 +170,7 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
             <button
               type="button"
               onClick={onOpenWhiteboard}
-              className="flex items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-1.5 text-xs font-bold text-sky-200 transition hover:bg-sky-500/25"
+              className="flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-blue-50 px-3 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-blue-100"
             >
               <PenTool className="h-3.5 w-3.5" />
               جرّب الحل على السبورة
@@ -184,7 +184,7 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
                 setMessages([]);
                 setCloudNote(null);
               }}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-red-500/15 hover:text-red-300"
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-red-500/15 hover:text-red-700"
               title="مسح المحادثة"
             >
               <Trash2 className="h-4 w-4" />
@@ -194,7 +194,7 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
       </div>
 
       {/* Mode Switcher Tabs */}
-      <div className="flex gap-1.5 overflow-x-auto border-b border-sky-500/15 bg-[#081526] px-3 py-2">
+      <div className="flex gap-1.5 overflow-x-auto border-b border-slate-200 bg-[#fffdf4] px-3 py-2">
         {(
           [
             ['chat', 'اسأل المساعد', Sparkles],
@@ -209,8 +209,8 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
             onClick={() => setGuideTab(id)}
             className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition whitespace-nowrap ${
               guideTab === id
-                ? 'bg-sky-500 text-slate-950'
-                : 'bg-[#0c1b30] text-slate-300 hover:text-white'
+                ? 'bg-[#facc15] text-[#0f172a]'
+                : 'bg-[#f4f7fb] text-slate-700 hover:text-[#0f172a]'
             }`}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -223,14 +223,14 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
       <div className="p-4">
         {guideTab === 'math' && (
           <div className="space-y-3">
-            <div className="rounded-xl border border-sky-500/20 bg-[#071120] p-3.5">
-              <p className="text-xs font-extrabold text-sky-400">
+            <div className="rounded-xl border border-slate-200 bg-[#f4f7fb] p-3.5">
+              <p className="text-xs font-extrabold text-amber-700">
                 خدع وخطوات الرياضيات المبسطة لـ ({solution.lawName})
               </p>
-              <ol className="mt-2.5 space-y-2 text-xs leading-relaxed text-slate-200">
+              <ol className="mt-2.5 space-y-2 text-xs leading-relaxed text-slate-800">
                 {breakdown.mathTricks.map((tip, idx) => (
-                  <li key={idx} className="flex items-start gap-2 rounded-lg bg-[#0c1b30] p-2.5">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-sky-500/20 text-[11px] font-extrabold text-sky-300">
+                  <li key={idx} className="flex items-start gap-2 rounded-lg bg-[#f4f7fb] p-2.5">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-blue-100/80 text-[11px] font-extrabold text-amber-700">
                       {idx + 1}
                     </span>
                     <span>{tip}</span>
@@ -240,24 +240,24 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
             </div>
 
             <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
                 <HelpCircle className="h-4 w-4" />
                 تحدّي فهم سريع بأرقامك الحالية:
               </div>
-              <p className="mt-1.5 text-xs font-semibold text-white">{breakdown.selfCheck.question}</p>
+              <p className="mt-1.5 text-xs font-semibold text-[#0f172a]">{breakdown.selfCheck.question}</p>
               {showCheckAnswer ? (
-                <div className="mt-2 rounded-lg bg-[#071120]/80 p-2.5 text-xs text-emerald-200">
+                <div className="mt-2 rounded-lg bg-[#f4f7fb]/80 p-2.5 text-xs text-emerald-800">
                   <p className="flex items-center gap-1 font-extrabold">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     الإجابة: {breakdown.selfCheck.answer}
                   </p>
-                  <p className="mt-1 text-slate-300">{breakdown.selfCheck.reason}</p>
+                  <p className="mt-1 text-slate-700">{breakdown.selfCheck.reason}</p>
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => setShowCheckAnswer(true)}
-                  className="mt-2 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400"
+                  className="mt-2 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-400"
                 >
                   أظهر الجواب والتوضيح
                 </button>
@@ -268,13 +268,13 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
 
         {guideTab === 'physics' && (
           <div className="space-y-3">
-            <div className="rounded-xl border border-sky-500/20 bg-[#071120] p-3.5">
-              <p className="text-xs font-extrabold text-amber-400">الفكرة الفيزيائية ببساطة</p>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-200">{breakdown.physicalIdea}</p>
+            <div className="rounded-xl border border-slate-200 bg-[#f4f7fb] p-3.5">
+              <p className="text-xs font-extrabold text-amber-700">الفكرة الفيزيائية ببساطة</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-800">{breakdown.physicalIdea}</p>
             </div>
-            <div className="rounded-xl border border-sky-500/20 bg-[#071120] p-3.5">
-              <p className="text-xs font-extrabold text-sky-400">لماذا نحوّل الوحدات بهذا الشكل؟</p>
-              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-200 list-disc pr-4">
+            <div className="rounded-xl border border-slate-200 bg-[#f4f7fb] p-3.5">
+              <p className="text-xs font-extrabold text-amber-700">لماذا نحوّل الوحدات بهذا الشكل؟</p>
+              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-800 list-disc pr-4">
                 {breakdown.unitWhy.map((u, i) => (
                   <li key={i}>{u}</li>
                 ))}
@@ -287,9 +287,9 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
                 ['n (نانو)', '× 10⁻⁹'],
                 ['cm ← m', '× 10⁻²'],
               ].map(([name, factor]) => (
-                <div key={name} className="rounded-xl border border-sky-500/15 bg-[#0c1b30] p-2 text-center">
-                  <p className="font-bold text-slate-300">{name}</p>
-                  <p className="ltr-formula mt-0.5 font-bold text-amber-400">{factor}</p>
+                <div key={name} className="rounded-xl border border-slate-200 bg-[#f4f7fb] p-2 text-center">
+                  <p className="font-bold text-slate-700">{name}</p>
+                  <p className="ltr-formula mt-0.5 font-bold text-amber-700">{factor}</p>
                 </div>
               ))}
             </div>
@@ -298,14 +298,14 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
 
         {guideTab === 'mistakes' && (
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-2.5">
-            <p className="flex items-center gap-1.5 text-xs font-extrabold text-amber-300">
+            <p className="flex items-center gap-1.5 text-xs font-extrabold text-amber-700">
               <AlertTriangle className="h-4 w-4" />
               احذر من هذه الأخطاء الشائعة في الامتحان الوزاري:
             </p>
-            <ul className="space-y-2 text-xs leading-relaxed text-slate-100">
+            <ul className="space-y-2 text-xs leading-relaxed text-slate-900">
               {breakdown.commonMistakes.map((m, idx) => (
-                <li key={idx} className="flex items-start gap-2 rounded-lg bg-[#071120]/70 p-2.5">
-                  <span className="font-extrabold text-amber-400">!</span>
+                <li key={idx} className="flex items-start gap-2 rounded-lg bg-[#f4f7fb]/70 p-2.5">
+                  <span className="font-extrabold text-amber-700">!</span>
                   <span>{m}</span>
                 </li>
               ))}
@@ -323,7 +323,7 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
                   type="button"
                   disabled={loading}
                   onClick={() => void askAssistant(qa.prompt)}
-                  className="rounded-xl border border-sky-500/25 bg-[#071120] px-3 py-1.5 text-[11px] font-bold text-sky-200 transition hover:border-amber-400/60 hover:bg-[#10243f] hover:text-white disabled:opacity-50"
+                  className="rounded-xl border border-slate-200 bg-[#f4f7fb] px-3 py-1.5 text-[11px] font-bold text-amber-900 transition hover:border-amber-400/60 hover:bg-[#eff4fb] hover:text-[#0f172a] disabled:opacity-50"
                 >
                   {qa.label}
                 </button>
@@ -331,17 +331,17 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
             </div>
 
             {cloudNote && (
-              <div className="flex items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-[11px] text-sky-200">
-                <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-blue-50/70 px-3 py-2 text-[11px] text-amber-900">
+                <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-700" />
                 <span>{cloudNote}</span>
               </div>
             )}
 
             {/* Chat History */}
-            <div className="max-h-[300px] space-y-2.5 overflow-y-auto rounded-xl border border-sky-500/15 bg-[#071120] p-3">
+            <div className="max-h-[300px] space-y-2.5 overflow-y-auto rounded-xl border border-slate-200 bg-[#f4f7fb] p-3">
               {messages.length === 0 ? (
-                <div className="space-y-2 py-2 text-xs leading-relaxed text-slate-300">
-                  <p className="font-bold text-amber-300">
+                <div className="space-y-2 py-2 text-xs leading-relaxed text-slate-700">
+                  <p className="font-bold text-amber-700">
                     أهلاً بك! أنا مرتبط مباشرة بقانون «{solution.lawName}» وبأرقامك الحالية.
                   </p>
                   <p>
@@ -357,19 +357,19 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
                     <div
                       className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line ${
                         m.role === 'user'
-                          ? 'bg-sky-500 font-bold text-slate-950'
-                          : 'border border-sky-500/25 bg-[#0f223d] text-slate-100'
+                          ? 'bg-yellow-400 font-bold text-[#0f172a]'
+                          : 'border border-slate-200 bg-[#f4f7fb] text-slate-900'
                       }`}
                     >
                       {m.text}
                       {m.role === 'assistant' && (
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-sky-500/15 pt-1.5">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-1.5">
                           <div className="flex items-center gap-1.5">
                             {voice.speakingId === m.id ? (
                               <button
                                 type="button"
                                 onClick={voice.stop}
-                                className="flex items-center gap-1 rounded-lg bg-red-500/20 px-2 py-0.5 text-[10px] font-bold text-red-200"
+                                className="flex items-center gap-1 rounded-lg bg-red-500/20 px-2 py-0.5 text-[10px] font-bold text-red-800"
                               >
                                 <Square className="h-3 w-3" />
                                 إيقاف
@@ -378,7 +378,7 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={() => void voice.speakAi(m.id, m.text)}
-                                className="flex items-center gap-1 rounded-lg bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-200 hover:bg-sky-500/30"
+                                className="flex items-center gap-1 rounded-lg bg-blue-100/80 px-2 py-0.5 text-[10px] font-bold text-amber-900 hover:bg-yellow-400/30"
                               >
                                 {voice.loadingId === m.id ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -389,7 +389,7 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
                               </button>
                             )}
                           </div>
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[10px] text-slate-500">
                             {m.source === 'ai' ? 'مساعد ذكي سحابي' : 'محرك محلي فوري'}
                           </span>
                         </div>
@@ -400,7 +400,7 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
               )}
 
               {loading && (
-                <div className="flex items-center gap-2 text-xs text-sky-300">
+                <div className="flex items-center gap-2 text-xs text-amber-700">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   يحضر المساعد شرحاً مبسطاً للخطوات...
                 </div>
@@ -421,12 +421,12 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="اسأل عن أي خطوة رياضياتية أو فيزيائية..."
-                className="flex-1 rounded-xl border border-sky-500/25 bg-[#071120] px-3 py-2.5 text-xs text-white placeholder-slate-400 focus:border-amber-400 focus:outline-none"
+                className="flex-1 rounded-xl border border-slate-200 bg-[#f4f7fb] px-3 py-2.5 text-xs text-[#0f172a] placeholder-slate-400 focus:border-amber-400 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={loading || !input.trim()}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950 transition hover:bg-amber-400 disabled:opacity-40"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2563eb] text-white transition hover:bg-amber-400 disabled:opacity-40"
                 title="إرسال"
               >
                 <Send className="h-4 w-4" />

@@ -444,3 +444,243 @@ export function calculateTroposphereConditions(altitudeKm: number): {
     description: 'أعلى طبقات الغلاف الجوي (>500 km)، تتحرك فيها جزيئات الغاز بسرعة عالية تمكّنها من الإفلات للفضاء الخارجي.',
   };
 }
+
+// 13. Real-Time Ohm's Law Circuit Solver (Series / Parallel / Single / Short)
+export interface OhmsCircuitResult {
+  reqOhm: number;
+  totalCurrentA: number;
+  branch1CurrentA: number;
+  branch2CurrentA: number;
+  vDrop1V: number;
+  vDrop2V: number;
+  totalPowerW: number;
+}
+
+export function simulateOhmsLawCircuit(
+  mode: 'single' | 'series' | 'parallel' | 'short',
+  voltageV: number,
+  r1Ohm: number,
+  r2Ohm: number,
+  switchClosed: boolean,
+  wrongAmmeterParallel = false
+): OhmsCircuitResult {
+  const safeV = Math.max(0, voltageV);
+  const r1 = Math.max(0.2, r1Ohm);
+  const r2 = Math.max(0.2, r2Ohm);
+
+  let reqOhm = r1;
+  if (wrongAmmeterParallel) {
+    reqOhm = 0.15; // Ammeter internal shunt resistance across battery
+  } else if (mode === 'series') {
+    reqOhm = r1 + r2;
+  } else if (mode === 'parallel') {
+    reqOhm = 1 / (1 / r1 + 1 / r2);
+  } else if (mode === 'short') {
+    reqOhm = 0.2;
+  }
+
+  if (!switchClosed || safeV <= 0) {
+    return {
+      reqOhm,
+      totalCurrentA: 0,
+      branch1CurrentA: 0,
+      branch2CurrentA: 0,
+      vDrop1V: 0,
+      vDrop2V: 0,
+      totalPowerW: 0,
+    };
+  }
+
+  const totalCurrentA = safeV / Math.max(0.05, reqOhm);
+  let branch1CurrentA = totalCurrentA;
+  let branch2CurrentA = 0;
+  let vDrop1V = safeV;
+  let vDrop2V = 0;
+
+  if (mode === 'series' && !wrongAmmeterParallel) {
+    branch1CurrentA = totalCurrentA;
+    branch2CurrentA = totalCurrentA;
+    vDrop1V = totalCurrentA * r1;
+    vDrop2V = totalCurrentA * r2;
+  } else if (mode === 'parallel' && !wrongAmmeterParallel) {
+    branch1CurrentA = safeV / r1;
+    branch2CurrentA = safeV / r2;
+    vDrop1V = safeV;
+    vDrop2V = safeV;
+  } else if (mode === 'short' && !wrongAmmeterParallel) {
+    branch1CurrentA = 0;
+    branch2CurrentA = totalCurrentA;
+    vDrop1V = 0;
+    vDrop2V = safeV;
+  }
+
+  return {
+    reqOhm,
+    totalCurrentA,
+    branch1CurrentA,
+    branch2CurrentA,
+    vDrop1V,
+    vDrop2V,
+    totalPowerW: safeV * totalCurrentA,
+  };
+}
+
+// 14. Real-Time Coulomb's Law Solver: F = k * |q1 * q2| / r^2
+export function calculateCoulombForce(
+  q1MicroC: number,
+  q2MicroC: number,
+  distanceCm: number
+): {
+  forceN: number;
+  repulsive: boolean;
+  eFieldAtQ2NC: number;
+  distanceM: number;
+} {
+  const distanceM = Math.max(0.01, Math.abs(distanceCm) / 100);
+  const q1C = q1MicroC * 1e-6;
+  const q2C = q2MicroC * 1e-6;
+  const forceN =
+    (PHYSICS_CONSTANTS.COULOMB_K * Math.abs(q1C) * Math.abs(q2C)) /
+    (distanceM * distanceM);
+  const eFieldAtQ2NC =
+    (PHYSICS_CONSTANTS.COULOMB_K * Math.abs(q1C)) / (distanceM * distanceM);
+  return {
+    forceN,
+    repulsive: q1MicroC * q2MicroC >= 0,
+    eFieldAtQ2NC,
+    distanceM,
+  };
+}
+
+// 15. Faraday Electromagnetic Induction & AC Generator Rules (ε = -N ΔΦ/Δt, ε_max = N·B·A·ω)
+export function calculateFaradayInduction(params: {
+  turnsN: number;
+  deltaFluxWb: number;
+  deltaTSec: number;
+  coilAreaM2?: number;
+  magneticFieldT?: number;
+  rpm?: number;
+  coilResistanceOhm?: number;
+}): {
+  inducedEmfV: number;
+  inducedCurrentA: number;
+  generatorPeakEmfV: number;
+  generatorRmsEmfV: number;
+  omegaRadS: number;
+  freqHz: number;
+} {
+  const N = Math.max(1, params.turnsN);
+  const dt = Math.max(0.016, params.deltaTSec);
+  const inducedEmfV = -N * (params.deltaFluxWb / dt);
+  const rCoil = Math.max(0.5, params.coilResistanceOhm ?? 4);
+  const inducedCurrentA = inducedEmfV / rCoil;
+
+  const rpm = Math.max(0, params.rpm ?? 0);
+  const omegaRadS = (2 * Math.PI * rpm) / 60;
+  const freqHz = rpm / 60;
+  const A = params.coilAreaM2 ?? 0.015;
+  const B = params.magneticFieldT ?? 0.45;
+  const generatorPeakEmfV = N * B * A * omegaRadS;
+  const generatorRmsEmfV = generatorPeakEmfV / Math.SQRT2;
+
+  return {
+    inducedEmfV,
+    inducedCurrentA,
+    generatorPeakEmfV,
+    generatorRmsEmfV,
+    omegaRadS,
+    freqHz,
+  };
+}
+
+// 16. Grade 6 AC Reactance & RLC Impedance (X_L = 2πfL, X_C = 1/(2πfC), Z = √(R² + (X_L - X_C)²))
+export function calculateAcImpedance(params: {
+  voltageRms: number;
+  freqHz: number;
+  resistanceOhm: number;
+  inductanceH: number;
+  capacitanceF: number;
+}): {
+  xlOhm: number;
+  xcOhm: number;
+  netReactanceOhm: number;
+  impedanceZOhm: number;
+  currentRmsA: number;
+  powerFactor: number;
+  realPowerW: number;
+} {
+  const f = Math.max(1, params.freqHz);
+  const R = Math.max(0, params.resistanceOhm);
+  const L = Math.max(0, params.inductanceH);
+  const C = Math.max(0, params.capacitanceF);
+
+  const xlOhm = L > 0 ? 2 * Math.PI * f * L : 0;
+  const xcOhm = C > 0 ? 1 / (2 * Math.PI * f * C) : 0;
+  const netReactanceOhm = xlOhm - xcOhm;
+  const impedanceZOhm = Math.max(0.5, Math.hypot(R, netReactanceOhm));
+  const currentRmsA = Math.max(0, params.voltageRms) / impedanceZOhm;
+  const powerFactor = R / impedanceZOhm;
+  const realPowerW = currentRmsA * currentRmsA * R;
+
+  return {
+    xlOhm,
+    xcOhm,
+    netReactanceOhm,
+    impedanceZOhm,
+    currentRmsA,
+    powerFactor,
+    realPowerW,
+  };
+}
+
+// 17. Transformer Real-Time Solver (V2/V1 = N2/N1, P2 = η * P1)
+export function calculateTransformerRealtime(
+  v1: number,
+  n1: number,
+  n2: number,
+  efficiencyPct: number,
+  isAc: boolean,
+  loadOhm = 100
+): {
+  ratio: number;
+  v2: number;
+  i2: number;
+  i1: number;
+  p2W: number;
+  p1W: number;
+} {
+  const ratio = Math.max(1, n2) / Math.max(1, n1);
+  if (!isAc || v1 <= 0) {
+    return { ratio, v2: 0, i2: 0, i1: 0, p2W: 0, p1W: 0 };
+  }
+  const v2 = v1 * ratio;
+  const i2 = v2 / Math.max(1, loadOhm);
+  const p2W = v2 * i2;
+  const eta = Math.min(1, Math.max(0.1, efficiencyPct / 100));
+  const p1W = p2W / eta;
+  const i1 = p1W / Math.max(0.1, v1);
+  return { ratio, v2, i2, i1, p2W, p1W };
+}
+
+// 18. Photoelectric Effect Real-Time Solver (hν = φ + K_max, hc ≈ 1240 eV·nm)
+export function calculatePhotoelectricRealtime(
+  wavelengthNm: number,
+  stoppingVoltageV: number,
+  intensityPct: number,
+  workFunctionEv = 2.2
+): {
+  photonEnergyEv: number;
+  kMaxEv: number;
+  emitted: boolean;
+  photocurrentUa: number;
+} {
+  const photonEnergyEv = 1240 / Math.max(150, wavelengthNm);
+  const kMaxEv = Math.max(0, photonEnergyEv - workFunctionEv);
+  const emitted = photonEnergyEv > workFunctionEv;
+  const photocurrentUa =
+    emitted && stoppingVoltageV < kMaxEv
+      ? (kMaxEv - stoppingVoltageV) * (Math.max(0, intensityPct) / 100) * 42
+      : 0;
+  return { photonEnergyEv, kMaxEv, emitted, photocurrentUa };
+}
+
