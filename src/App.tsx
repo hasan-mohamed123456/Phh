@@ -91,7 +91,10 @@ export default function App() {
   const [deviceMode, setDeviceMode] = useState<DeviceMode>(detectInitialDeviceMode);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
-      return localStorage.getItem('physics-lab-theme') === 'dark' ? 'dark' : 'light';
+      const saved = localStorage.getItem('physics-lab-theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+      const hour = new Date().getHours();
+      return hour >= 18 || hour < 6 ? 'dark' : 'light';
     } catch {
       return 'light';
     }
@@ -230,7 +233,7 @@ export default function App() {
 
       {/* Clean Frosted Scientific Studio Header */}
       <header className="sticky top-[3px] z-40 border-b border-slate-900/8 bg-white/88 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_6px_22px_-16px_rgba(15,23,42,0.16)] no-print">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2 md:px-6 md:py-2.5">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-1.5 px-2.5 py-2 md:px-4 md:py-2.5 lg:px-6">
           <button
             type="button"
             onClick={() => setActiveTab('lab')}
@@ -239,12 +242,12 @@ export default function App() {
             <div className="relative rounded-xl bg-gradient-to-br from-[#0f172a] to-[#1e3a8a] p-0.5 shadow-[0_3px_10px_-3px_rgba(37,99,235,0.45)] ring-1 ring-blue-500/25 transition group-hover:-translate-y-0.5">
               <img src="/icon-192.png" alt="PHYSICS LAB" className="h-7 w-7 sm:h-8 sm:w-8 rounded-[10px]" />
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="font-mono-num text-sm sm:text-[15px] font-bold tracking-tight text-[#0f172a]">
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-mono-num text-xs sm:text-sm lg:text-[15px] font-bold tracking-tight text-[#0f172a]">
                 PHYSICS LAB
               </span>
-              <span className="hidden sm:inline text-slate-300" aria-hidden="true">·</span>
-              <span className="hidden sm:inline text-[11px] font-semibold text-slate-500">
+              <span className="hidden xl:inline text-slate-300" aria-hidden="true">·</span>
+              <span className="hidden xl:inline text-[11px] font-semibold text-slate-500">
                 {grade === 'grade6' ? 'السادس العلمي' : 'الثالث المتوسط'}
               </span>
             </div>
@@ -252,7 +255,7 @@ export default function App() {
 
           {!isMobile && (
             <nav
-              className="hidden items-center gap-0.5 rounded-2xl border border-slate-900/6 bg-[#eff4fb] p-1 md:flex"
+              className="hidden min-w-0 items-center gap-0.5 overflow-x-auto rounded-2xl border border-slate-900/6 bg-[#eff4fb] p-1 md:flex"
               aria-label="التنقل الرئيسي"
             >
               {NAV_ITEMS.map((item) => {
@@ -264,15 +267,15 @@ export default function App() {
                     type="button"
                     aria-current={active ? 'page' : undefined}
                     onClick={() => setActiveTab(item.id)}
-                    className={`relative flex shrink-0 items-center gap-1.5 rounded-xl font-bold transition whitespace-nowrap ${
-                      isSmart ? 'px-4 py-2 text-sm' : 'px-3.5 py-1.5 text-xs'
+                    className={`relative flex shrink-0 items-center gap-1 rounded-xl font-bold transition whitespace-nowrap ${
+                      isSmart ? 'px-4 py-2 text-sm' : 'px-2.5 py-1.5 text-[11px] lg:px-3.5 lg:text-xs'
                     } ${
                       active
                         ? 'bg-[#2563eb] text-white shadow-[0_4px_12px_-4px_rgba(37,99,235,0.55)]'
                         : 'text-slate-600 hover:bg-white hover:text-[#0f172a]'
                     }`}
                   >
-                    <Icon className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${active ? 'text-[#fde68a]' : 'text-slate-400'}`} />
+                    <Icon className={`h-3.5 w-3.5 ${active ? 'text-[#fde68a]' : 'text-slate-400'}`} />
                     {item.label}
                   </button>
                 );
@@ -280,15 +283,15 @@ export default function App() {
             </nav>
           )}
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             {canInstall && (
               <button
                 type="button"
                 onClick={() => void installApp()}
-                className="flex items-center gap-1 rounded-xl bg-[#2563eb] px-3 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-[#1d4ed8] whitespace-nowrap"
+                className="flex items-center gap-1 rounded-xl bg-[#2563eb] px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-[#1d4ed8] whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">تثبيت</span>
+                <span className="hidden lg:inline">تثبيت</span>
               </button>
             )}
 
@@ -296,20 +299,20 @@ export default function App() {
               type="button"
               onClick={() => setWhiteboardOpen(true)}
               title="السبورة التفاعلية"
-              className="flex items-center gap-1.5 rounded-xl border border-slate-900/8 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:bg-[#eff6ff] hover:text-[#1d4ed8] whitespace-nowrap"
+              className="flex items-center gap-1.5 rounded-xl border border-slate-900/8 bg-white px-2 py-1.5 text-xs font-bold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:bg-[#eff6ff] hover:text-[#1d4ed8] whitespace-nowrap"
             >
               <PenTool className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">السبورة</span>
+              <span className="hidden xl:inline">السبورة</span>
             </button>
 
             <button
               type="button"
               onClick={() => setTutorOpen(true)}
               title="المساعد الذكي (تلميحات وإرشادات بدون إعطاء الحل النهائي)"
-              className="flex items-center gap-1.5 rounded-xl bg-[#2563eb] px-2.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#1d4ed8] whitespace-nowrap"
+              className="flex items-center gap-1.5 rounded-xl bg-[#2563eb] px-2 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#1d4ed8] whitespace-nowrap"
             >
               <Bot className="h-3.5 w-3.5 text-[#fde68a]" />
-              <span className="hidden lg:inline">المساعد الذكي</span>
+              <span className="hidden xl:inline">المساعد الذكي</span>
             </button>
 
             <button
@@ -317,7 +320,7 @@ export default function App() {
               onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
               title={theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}
               aria-label={theme === 'dark' ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي'}
-              className="flex items-center justify-center rounded-xl border border-slate-900/8 bg-white p-2 text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:bg-[#eff6ff] hover:text-[#1d4ed8]"
+              className="flex items-center justify-center rounded-xl border border-slate-900/8 bg-white p-1.5 sm:p-2 text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:bg-[#eff6ff] hover:text-[#1d4ed8]"
             >
               {theme === 'dark' ? (
                 <Sun className="h-3.5 w-3.5 text-amber-400" />
@@ -330,14 +333,14 @@ export default function App() {
               type="button"
               onClick={() => setSettingsOpen(true)}
               title="الإعدادات واختيار المنهج (الثالث / السادس)"
-              className="flex items-center gap-1.5 rounded-xl border border-slate-900/8 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:bg-[#eff6ff] whitespace-nowrap"
+              className="flex items-center gap-1 rounded-xl border border-slate-900/8 bg-white px-2 py-1.5 text-xs font-bold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:bg-[#eff6ff] whitespace-nowrap"
             >
               <Settings className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{grade === 'grade6' ? 'السادس' : 'الثالث'}</span>
+              <span className="hidden lg:inline">{grade === 'grade6' ? 'السادس' : 'الثالث'}</span>
             </button>
 
             <div
-              className="hidden md:flex items-center rounded-xl border border-slate-900/6 bg-[#eff4fb] p-0.5"
+              className="hidden xl:flex items-center rounded-xl border border-slate-900/6 bg-[#eff4fb] p-0.5"
               aria-label="وضع عرض الجهاز"
             >
               {(
@@ -482,7 +485,7 @@ export default function App() {
       </Suspense>
 
       {/* Clean Airy Footer */}
-      <footer className="border-t border-slate-900/6 bg-white/70 py-2.5 px-4 text-center text-[11px] text-slate-500 no-print pb-24 md:pb-3 backdrop-blur-sm">
+      <footer className="mb-20 border-t border-slate-900/6 bg-white/70 px-4 py-2.5 text-center text-[11px] text-slate-500 backdrop-blur-sm no-print md:mb-0 md:py-3">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
           <span>إعداد المطورين:</span>
           <span className="font-bold text-slate-800">باقر احمد · مصطفى عبد موسى · حسن محمد</span>

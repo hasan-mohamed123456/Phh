@@ -1105,8 +1105,8 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
             fullscreen
               ? 'flex-1 min-h-0'
               : isMobile
-                ? 'h-[calc(100dvh-232px)] min-h-[378px]'
-                : 'h-[calc(100dvh-200px)] min-h-[410px] md:h-[calc(100dvh-142px)] md:min-h-[560px]'
+                ? 'h-[calc(100dvh-232px)] min-h-[350px]'
+                : 'h-[calc(100dvh-195px)] min-h-[360px] md:h-[calc(100dvh-132px)] md:min-h-[380px]'
           }`}
         >
           <ModularBenchR3F
@@ -1141,8 +1141,8 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
             fullscreen
               ? 'flex-1 min-h-0'
               : isMobile
-                ? 'h-[calc(100dvh-286px)] min-h-[340px]'
-                : 'h-[calc(100dvh-240px)] min-h-[400px] md:h-[calc(100dvh-135px)] md:min-h-[560px]'
+                ? 'h-[calc(100dvh-286px)] min-h-[320px]'
+                : 'h-[calc(100dvh-230px)] min-h-[360px] md:h-[calc(100dvh-132px)] md:min-h-[380px]'
           }`}
         >
           {/* Simple Single-Row Stage Toolbar with Top-Down Camera Toggle */}

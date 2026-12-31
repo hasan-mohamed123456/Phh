@@ -130,6 +130,7 @@ export interface CustomWire {
   toTerminal: WireTerminal;
   color: string;
   animated: boolean;
+  resistanceOhm?: number;
 }
 
 export interface InstrumentCatalogItem {

@@ -54,6 +54,12 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import {
+  playLabClickSound,
+  playSparkSound,
+  setElectricalBuzz,
+  playSuccessChime,
+} from '../../../services/soundEffects';
 
 interface InstrumentLabelSpriteProps {
   text: string;
@@ -412,9 +418,9 @@ const LiveWirePreview: React.FC<{
 export type BenchCameraView = 'overhead' | 'top' | 'angle';
 
 const CAMERA_VIEW_PRESETS: Record<BenchCameraView, { pos: [number, number, number]; target: [number, number, number] }> = {
-  overhead: { pos: [0, 11.4, 2.35], target: [0, 0.1, 0] },
+  overhead: { pos: [0, 8.2, 6.2], target: [0, 0.1, 0.1] },
   top: { pos: [0, 12.6, 0.04], target: [0, 0, 0] },
-  angle: { pos: [0, 5.4, 9.2], target: [0, 0.35, 0] },
+  angle: { pos: [0, 4.8, 9.2], target: [0, 0.35, 0] },
 };
 
 interface CameraRigProps {
@@ -672,7 +678,9 @@ interface ComponentState {
   missingPolarity: 'pos' | 'neg' | null;
   dischargeMode: boolean;
   flowDirection: number;
-  topology: 'single' | 'series' | 'parallel' | 'mixed';
+  topology: 'single' | 'series' | 'parallel' | 'mixed' | 'short';
+  isShortCircuit: boolean;
+  shortBypassIds: Set<string>;
   memberIds: Set<string>;
   coreMemberIds: Set<string>;
 }
@@ -795,7 +803,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
   const [wireStartId, setWireStartId] = useState<string | null>(null);
   const [customWires, setCustomWires] = useState<CustomWire[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showGrid, setShowGrid] = useState(true);
+  const [showGrid, setShowGrid] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
   const [freeMove, setFreeMove] = useState(true);
   const [isDraggingItem, setIsDraggingItem] = useState(false);
@@ -816,6 +824,9 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [repairOpen, setRepairOpen] = useState(false);
   const [presetsOpen, setPresetsOpen] = useState(false);
+  const [emptyBannerDismissed, setEmptyBannerDismissed] = useState(false);
+  const [ohmReadoutHidden, setOhmReadoutHidden] = useState(false);
+  const [rewireNotice, setRewireNotice] = useState<string | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
   const [localCameraView, setLocalCameraView] = useState<BenchCameraView>(cameraView);
   const activeCameraView = onChangeCameraView ? cameraView : localCameraView;
@@ -864,6 +875,8 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       return next.length === prev.length ? prev : next;
     });
   }, [itemById]);
+
+
 
   // ───────── Spatial Optics (Laser/Bulb -> Solar Panel & Lux Meter) ─────────
   const lightBoosts = useMemo(() => {
@@ -1033,8 +1046,15 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         dischargeMode &&
         hasCapacitor &&
         capItems.some((c) => activeNodes.has(c.id) && hasBothTermsIn(c.id, activeEdgesList));
+      const hasDirectShunt = activeEdgesList.some(
+        (w) =>
+          w.fromId === w.toId &&
+          w.fromTerminal !== w.toTerminal &&
+          POWER_SOURCE_KINDS.has(itemById.get(w.fromId)?.kind as InstrumentKind)
+      );
       const coreLoadHasBoth = coreNonSources.some((m) => hasBothTermsIn(m.id, activeEdgesList));
-      const hasBothPolarities = (coreSourceHasBoth || coreCapHasBoth) && coreLoadHasBoth;
+      const hasBothPolarities =
+        (coreSourceHasBoth || coreCapHasBoth) && (coreLoadHasBoth || hasDirectShunt);
 
       let missingPolarity: 'pos' | 'neg' | null = null;
       const sourceNodes = sources.length > 0 ? sources : dischargeMode ? capItems : [];
@@ -1050,9 +1070,73 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       const hasSourceInLoop =
         coreSources.length > 0 ||
         (dischargeMode && capItems.some((c) => activeNodes.has(c.id)));
-      const isClosedLoop = activeNodes.size >= 2 && hasSourceInLoop;
+      const isClosedLoop = (activeNodes.size >= 2 || hasDirectShunt) && hasSourceInLoop;
       const effectiveActiveNodes = isClosedLoop ? activeNodes : new Set<string>();
       const evalMembers = isClosedLoop ? coreMembers : members;
+
+      // Detect short circuit: zero-load closed loop directly connecting source (+) to (-)
+      let isShortCircuit = false;
+      const shortBypassIds = new Set<string>();
+      if (isClosedLoop && coreSources.length > 0 && !dischargeMode) {
+        const zeroLoadIds = new Set<string>(
+          coreMembers
+            .filter(
+              (m) =>
+                !VOLTAGE_METER_KINDS.has(m.kind) &&
+                m.kind !== 'capacitor' &&
+                m.kind !== 'capacitor_bank' &&
+                m.kind !== 'parallel_plate_cap' &&
+                m.kind !== 'inductor_coil' &&
+                m.kind !== 'transformer' &&
+                getLoadResistance(m) === 0
+            )
+            .map((m) => m.id)
+        );
+        const zeroEdges = activeEdgesList.filter(
+          (w) => zeroLoadIds.has(w.fromId) && zeroLoadIds.has(w.toId)
+        );
+        const zeroDeg = new Map<string, number>();
+        zeroLoadIds.forEach((id) => zeroDeg.set(id, 0));
+        zeroEdges.forEach((w) => {
+          zeroDeg.set(w.fromId, (zeroDeg.get(w.fromId) ?? 0) + 1);
+          zeroDeg.set(w.toId, (zeroDeg.get(w.toId) ?? 0) + 1);
+        });
+        const zeroActiveNodes = new Set(zeroLoadIds);
+        const zeroActiveEdges = new Set(zeroEdges.map((w) => w.id));
+        let zPruned = true;
+        while (zPruned) {
+          zPruned = false;
+          for (const id of Array.from(zeroActiveNodes)) {
+            if ((zeroDeg.get(id) ?? 0) < 2) {
+              zeroActiveNodes.delete(id);
+              zPruned = true;
+              for (const w of zeroEdges) {
+                if (!zeroActiveEdges.has(w.id)) continue;
+                if (w.fromId === id || w.toId === id) {
+                  zeroActiveEdges.delete(w.id);
+                  const other = w.fromId === id ? w.toId : w.fromId;
+                  if (zeroActiveNodes.has(other)) {
+                    zeroDeg.set(other, Math.max(0, (zeroDeg.get(other) ?? 0) - 1));
+                  }
+                }
+              }
+            }
+          }
+        }
+        const zeroActiveEdgeList = zeroEdges.filter((w) => zeroActiveEdges.has(w.id));
+        isShortCircuit =
+          zeroActiveNodes.size > 0 &&
+          coreSources.some(
+            (s) => zeroActiveNodes.has(s.id) && hasBothTermsIn(s.id, zeroActiveEdgeList)
+          );
+        if (isShortCircuit) {
+          coreMembers.forEach((m) => {
+            if (!zeroActiveNodes.has(m.id) && !VOLTAGE_METER_KINDS.has(m.kind)) {
+              shortBypassIds.add(m.id);
+            }
+          });
+        }
+      }
 
       // Detect series vs parallel resistive loads using junction adjacency in active loop
       const activeAdj = new Map<string, Set<string>>();
@@ -1097,8 +1181,13 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         }
       });
 
-      const topology: ComponentState['topology'] =
-        loadMembers.length <= 1
+      if (isShortCircuit) {
+        loopR = 0.2;
+      }
+
+      const topology: ComponentState['topology'] = isShortCircuit
+        ? 'short'
+        : loadMembers.length <= 1
           ? 'single'
           : hasParallelBranch && hasSeriesElement
             ? 'mixed'
@@ -1106,7 +1195,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
               ? 'parallel'
               : 'series';
 
-      const effectiveR = loopR > 0 ? Math.max(0.5, loopR) : 10;
+      const effectiveR = isShortCircuit ? 0.2 : loopR > 0 ? Math.max(0.5, loopR) : 10;
 
       // AC source detection & Faraday / Transformer / RLC Impedance rules
       const acGen = evalMembers.find((m) => m.kind === 'ac_generator');
@@ -1183,13 +1272,13 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
 
       const potentialCurrent =
         hasSource && isClosedLoop && effectiveV > 0 && !transformerBlocked
-          ? effectiveV / Math.max(0.5, impedanceZ)
+          ? effectiveV / Math.max(isShortCircuit ? 0.2 : 0.5, impedanceZ)
           : 0;
 
-      // Check fuse limit inside the active loop
+      // Check fuse limit inside the active (non-bypassed) loop
       let blownFuse = false;
       evalMembers.forEach((m) => {
-        if (m.kind === 'fuse_holder' && potentialCurrent > m.value) {
+        if (!shortBypassIds.has(m.id) && m.kind === 'fuse_holder' && potentialCurrent > m.value) {
           blownFuse = true;
           blownFuseIds.add(m.id);
         }
@@ -1200,7 +1289,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       const currentA = closed ? potentialCurrent : 0;
       const powerW = closed ? (isAc ? acRealPowerW || effectiveV * currentA : effectiveV * currentA) : 0;
       const flowDirection = dischargeMode ? -1 : 1;
-      const flowSpeed = currentA <= 0.005 ? 0 : THREE.MathUtils.clamp(currentA * 0.42, 0.2, 2.5);
+      const flowSpeed = currentA <= 0.005 ? 0 : THREE.MathUtils.clamp(currentA * 0.42, 0.2, 2.8);
 
       const state: ComponentState = {
         sourceV: hasSource ? sourceV : 0,
@@ -1223,6 +1312,8 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         dischargeMode,
         flowDirection,
         topology,
+        isShortCircuit,
+        shortBypassIds,
         memberIds,
         coreMemberIds: effectiveActiveNodes,
       };
@@ -1300,6 +1391,23 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       rawAdj,
     };
   }, [items, customWires, itemById, running, lightBoosts, capVoltages]);
+
+  // Real-time electrical buzz & spark sound effects on circuit closure
+  useEffect(() => {
+    const closed = Boolean(circuitAnalysis.primaryComp?.closed && running);
+    const short = Boolean(circuitAnalysis.primaryComp?.isShortCircuit);
+    if (closed) {
+      setElectricalBuzz(true, short ? 2 : 1);
+      if (short) playSparkSound();
+    } else {
+      setElectricalBuzz(false);
+    }
+    return () => {
+      setElectricalBuzz(false);
+    };
+  }, [circuitAnalysis.primaryComp?.closed, circuitAnalysis.primaryComp?.isShortCircuit, running]);
+
+
 
   // Real-Time RC Capacitor Charging / Discharging timer via calculateRcState
   useEffect(() => {
@@ -1546,21 +1654,33 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       const P = comp?.powerW ?? 0;
       const blown = circuitAnalysis.blownFuseIds.has(it.id);
 
-      const inCore = Boolean(comp?.coreMemberIds.has(it.id));
+      const inCore = Boolean(comp?.coreMemberIds.has(it.id)) && !comp?.shortBypassIds.has(it.id);
       const activeHere = isClosed && inCore;
+      const itemR = getLoadResistance(it);
+      const itemI = !activeHere
+        ? 0
+        : comp?.topology === 'parallel' && itemR > 0
+          ? V / Math.max(0.5, itemR)
+          : I;
       const wireCountHere = customWires.reduce(
         (n, w) => (w.fromId === it.id || w.toId === it.id ? n + 1 : n),
         0
       );
 
-      // Determine exact voltmeter reading: if connected across a specific load resistor/bulb, read I*R_load!
+      // Determine exact voltmeter reading: if connected across a specific load resistor/bulb in series, read I*R_load!
       const getMeasuredVoltage = (): number => {
         if (!activeHere || !comp?.hasSource || comp.blownFuse || comp.transformerBlocked) return 0;
+        if (comp.isShortCircuit) return 0;
         const nbrs = Array.from(circuitAnalysis.rawAdj.get(it.id) || []);
         const connectedLoads = nbrs
           .map((nid) => itemById.get(nid))
           .filter((nm): nm is PlacedInstrument => Boolean(nm && getLoadResistance(nm) > 0));
-        if (nbrs.length <= 2 && connectedLoads.length === 1 && comp.totalR > 0) {
+        if (
+          comp.topology === 'series' &&
+          nbrs.length <= 2 &&
+          connectedLoads.length === 1 &&
+          comp.totalR > 0
+        ) {
           const rLoad = getLoadResistance(connectedLoads[0]);
           return Math.min(V, I * rLoad);
         }
@@ -1947,13 +2067,13 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         case 'bulb':
         case 'led_diode':
           map[it.id] = {
-            bulbGlow: activeHere ? THREE.MathUtils.clamp(I / 1.1, 0.25, 2.0) : 0,
+            bulbGlow: activeHere ? THREE.MathUtils.clamp(itemI / 1.1, 0.25, 2.0) : 0,
             circuitClosed: activeHere,
           };
           break;
         case 'neon_lamp':
           map[it.id] = {
-            bulbGlow: activeHere ? THREE.MathUtils.clamp(I * 1.8 + (V >= 12 ? 0.5 : 0), 0.35, 2.0) : 0,
+            bulbGlow: activeHere ? THREE.MathUtils.clamp(itemI * 1.8 + (V >= 12 ? 0.5 : 0), 0.35, 2.0) : 0,
             circuitClosed: activeHere,
           };
           break;
@@ -1966,19 +2086,19 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         case 'dc_motor':
         case 'fan_load':
           map[it.id] = {
-            motorSpeed: activeHere ? THREE.MathUtils.clamp(I * 5.2, 2.0, 22) : 0,
+            motorSpeed: activeHere ? THREE.MathUtils.clamp(itemI * 5.2, 2.0, 22) : 0,
             circuitClosed: activeHere,
           };
           break;
         case 'buzzer':
           map[it.id] = {
-            buzzerActive: activeHere && I > 0.05,
+            buzzerActive: activeHere && itemI > 0.05,
             circuitClosed: activeHere,
           };
           break;
         case 'heater_coil':
           map[it.id] = {
-            heatGlow: activeHere ? THREE.MathUtils.clamp((I * I * it.value) / 14, 0.15, 2.0) : 0,
+            heatGlow: activeHere ? THREE.MathUtils.clamp((itemI * itemI * it.value) / 14, 0.15, 2.0) : 0,
             circuitClosed: activeHere,
           };
           break;
@@ -2070,6 +2190,12 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
 
   const handleDropIntoSlot = (slot: BenchSlot) => {
     if (!armedKind) return;
+    playLabClickSound();
+    try {
+      navigator.vibrate?.(40);
+    } catch {
+      // Ignore
+    }
     const spec = INSTRUMENT_MAP[armedKind];
     const occupied = occupiedSlots.has(slot.index);
     const offset = occupied ? (items.length % 5) * 0.25 : 0;
@@ -2090,6 +2216,12 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
   const handleDropKindAtPoint = (kind: InstrumentKind, x: number, z: number) => {
     const spec = INSTRUMENT_MAP[kind];
     if (!spec) return;
+    playLabClickSound();
+    try {
+      navigator.vibrate?.(40);
+    } catch {
+      // Ignore
+    }
     const nx = THREE.MathUtils.clamp(freeMove ? x : Math.round(x * 2) / 2, -5.0, 5.0);
     const nz = THREE.MathUtils.clamp(freeMove ? z : Math.round(z * 2) / 2, -2.85, 2.85);
     const fallbackSlot = BENCH_SLOTS.findIndex((s) => !occupiedSlots.has(s.index));
@@ -2294,6 +2426,8 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
     setWireStartId(null);
     setWireMode(false);
     setInducedPulses({});
+    setRewireNotice(null);
+    setEmptyBannerDismissed(false);
     prevCoilFluxRef.current = {};
   };
 
@@ -2418,7 +2552,19 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       });
     }
 
-    const healthy = Boolean(circuitAnalysis.primaryComp?.closed && circuitAnalysis.primaryComp.currentA > 0.005 && issues.length === 0);
+    if (circuitAnalysis.primaryComp?.isShortCircuit) {
+      issues.push({
+        id: 'short-circuit',
+        text: `تنبيه: دارة قصيرة مباشرة من (+) إلى (−) (${circuitAnalysis.primaryComp.currentA.toFixed(1)} A) — تم تجاوز الأحمال!`,
+      });
+    }
+
+    const healthy = Boolean(
+      circuitAnalysis.primaryComp?.closed &&
+        circuitAnalysis.primaryComp.currentA > 0.005 &&
+        !circuitAnalysis.primaryComp.isShortCircuit &&
+        issues.length === 0
+    );
     return { issues, healthy, hasCircuit: true };
   }, [circuitItems, items, customWires, circuitAnalysis, running, itemById, onChangeItems, onToggleRunning]);
 
@@ -2432,6 +2578,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
     label: string;
   } | null => {
     if (circuitItems.length < 2) return null;
+    if (circuitAnalysis.primaryComp?.isShortCircuit) return null;
     if (circuitAnalysis.primaryComp?.closed && circuitDiagnostics.issues.every((i) => i.id !== 'dangling-meter' && i.id !== 'unwired')) {
       return null;
     }
@@ -2614,6 +2761,134 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
     setWireStartId(null);
   };
 
+  // Rewire the USER'S OWN placed items on the bench into Series (توالي), Parallel (توازي), or Short Circuit (قصيرة)
+  const rewireCurrentCircuit = (mode: 'series' | 'parallel' | 'short') => {
+    setRewireNotice(null);
+    const sources = circuitItems.filter((it) => POWER_SOURCE_KINDS.has(it.kind));
+    if (sources.length === 0) {
+      setRewireNotice('أضف مصدر طاقة (بطارية أو مجهّز DC) على الطاولة أولاً.');
+      return;
+    }
+
+    const voltMeters = circuitItems.filter((it) => VOLTAGE_METER_KINDS.has(it.kind));
+    const seriesControls = circuitItems.filter(
+      (it) =>
+        !POWER_SOURCE_KINDS.has(it.kind) &&
+        !VOLTAGE_METER_KINDS.has(it.kind) &&
+        (TOGGLE_KINDS.has(it.kind) ||
+          it.kind === 'fuse_holder' ||
+          it.kind === 'ammeter' ||
+          it.kind === 'ac_ammeter' ||
+          it.kind === 'milliammeter' ||
+          it.kind === 'microammeter' ||
+          it.kind === 'multimeter')
+    );
+    const loads = circuitItems.filter(
+      (it) =>
+        !POWER_SOURCE_KINDS.has(it.kind) &&
+        !VOLTAGE_METER_KINDS.has(it.kind) &&
+        !seriesControls.some((c) => c.id === it.id)
+    );
+
+    if (mode !== 'short' && loads.length === 0 && seriesControls.length === 0 && sources.length < 2) {
+      setRewireNotice('أضف مصباحاً أو مقاومة أو محركاً بجانب المصدر أولاً.');
+      return;
+    }
+
+    // Close open switches & ensure simulation is running (also restore blown fuses for series/parallel)
+    const fixedItems = items.map((it) => {
+      if (isSwitchOpen(it)) return { ...it, value: 1 };
+      if (mode !== 'short' && circuitAnalysis.blownFuseIds.has(it.id)) {
+        return { ...it, value: Math.max(10, it.value + 5) };
+      }
+      return it;
+    });
+    onChangeItems(fixedItems);
+    if (!running && onToggleRunning) onToggleRunning();
+
+    const now = Date.now();
+    let seq = 0;
+    const mkWire = (
+      fromId: string,
+      toId: string,
+      fromTerminal: WireTerminal,
+      toTerminal: WireTerminal,
+      color: string
+    ): CustomWire => ({
+      id: `rw-${mode}-${now}-${seq++}`,
+      fromId,
+      toId,
+      fromTerminal,
+      toTerminal,
+      color,
+      animated: true,
+    });
+
+    const newWires: CustomWire[] = [];
+    const src = sources[0];
+    const feederChain = [src, ...sources.slice(1), ...seriesControls];
+
+    if (mode === 'series') {
+      const ordered = [...feederChain, ...loads];
+      for (let i = 0; i < ordered.length; i++) {
+        const from = ordered[i];
+        const to = ordered[(i + 1) % ordered.length];
+        const isReturn = i === ordered.length - 1;
+        newWires.push(
+          mkWire(
+            from.id,
+            to.id,
+            isReturn ? 'neg' : 'pos',
+            isReturn ? 'neg' : 'pos',
+            isReturn ? '#2563eb' : '#ef4444'
+          )
+        );
+      }
+      const voltTarget = loads[0] || src;
+      voltMeters.forEach((vm) => {
+        newWires.push(mkWire(voltTarget.id, vm.id, 'pos', 'pos', '#ef4444'));
+        newWires.push(mkWire(vm.id, voltTarget.id, 'neg', 'neg', '#2563eb'));
+      });
+    } else if (mode === 'parallel') {
+      if (loads.length === 0) {
+        setRewireNotice('أضف مصباحاً أو مقاومة واحدة على الأقل للربط على التوازي.');
+        return;
+      }
+      for (let i = 0; i < feederChain.length - 1; i++) {
+        newWires.push(mkWire(feederChain[i].id, feederChain[i + 1].id, 'pos', 'pos', '#ef4444'));
+      }
+      const feederEnd = feederChain[feederChain.length - 1];
+      loads.forEach((ld) => {
+        newWires.push(mkWire(feederEnd.id, ld.id, 'pos', 'pos', '#ef4444'));
+        newWires.push(mkWire(ld.id, src.id, 'neg', 'neg', '#2563eb'));
+      });
+      const voltTarget = loads[0];
+      voltMeters.forEach((vm) => {
+        newWires.push(mkWire(voltTarget.id, vm.id, 'pos', 'pos', '#ef4444'));
+        newWires.push(mkWire(vm.id, voltTarget.id, 'neg', 'neg', '#2563eb'));
+      });
+    } else {
+      // Short circuit: direct low-resistance path from source (+) through controls (or straight across source) to (−), bypassing loads
+      if (feederChain.length === 1) {
+        newWires.push(mkWire(src.id, src.id, 'pos', 'neg', '#ef4444'));
+      } else {
+        for (let i = 0; i < feederChain.length - 1; i++) {
+          newWires.push(mkWire(feederChain[i].id, feederChain[i + 1].id, 'pos', 'pos', '#ef4444'));
+        }
+        newWires.push(mkWire(feederChain[feederChain.length - 1].id, src.id, 'neg', 'neg', '#2563eb'));
+      }
+      voltMeters.forEach((vm) => {
+        newWires.push(mkWire(src.id, vm.id, 'pos', 'pos', '#ef4444'));
+        newWires.push(mkWire(vm.id, src.id, 'neg', 'neg', '#2563eb'));
+      });
+    }
+
+    setCustomWires(newWires);
+    setWireMode(false);
+    setWireStartId(null);
+    setPresetsOpen(false);
+  };
+
   // Optional Broken-Circuit Repair Challenges (only loaded when student clicks!)
   const loadRepairChallenge = (challenge: 'switch_wire' | 'unwired_ohm' | 'blown_fuse') => {
     const t = Date.now();
@@ -2748,16 +3023,36 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
   // Smart Arabic circuit & physics status summary pill
   const statusPill = useMemo(() => {
     if (items.length === 0) {
-      return { text: 'الطاولة فارغة', cls: 'border-sky-500/35 bg-[#0b1930] text-sky-200' };
+      return {
+        text: 'الطاولة فارغة',
+        cls: isLight
+          ? 'border-slate-300/80 bg-[#eff4fb] text-slate-700'
+          : 'border-sky-500/35 bg-[#0b1930] text-sky-200',
+      };
     }
     const comp = circuitAnalysis.primaryComp;
     if (comp?.blownFuse) {
-      return { text: 'انصهر الفاصم! (0.00 A)', cls: 'border-red-400/60 bg-red-500/20 text-red-200' };
+      return {
+        text: 'انصهر الفاصم! (0.00 A)',
+        cls: isLight
+          ? 'border-red-300 bg-red-50 text-red-700'
+          : 'border-red-400/60 bg-red-500/20 text-red-200',
+      };
     }
     if (comp?.transformerBlocked) {
       return {
         text: 'المحولة لا تعمل بالتيار المستمر DC (0.00 V)',
-        cls: 'border-red-400/60 bg-red-500/20 text-red-200',
+        cls: isLight
+          ? 'border-red-300 bg-red-50 text-red-700'
+          : 'border-red-400/60 bg-red-500/20 text-red-200',
+      };
+    }
+    if (comp?.closed && comp.isShortCircuit) {
+      return {
+        text: `دارة قصيرة! (${comp.currentA.toFixed(1)} A — مسار مباشر من + إلى −)`,
+        cls: isLight
+          ? 'border-red-400 bg-red-50 text-red-700'
+          : 'border-red-400/70 bg-red-500/25 text-red-200',
       };
     }
     if (comp?.closed && comp.currentA > 0.005) {
@@ -2765,47 +3060,69 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         text: comp.isAc
           ? `${comp.effectiveV.toFixed(1)}V~ · ${comp.currentA.toFixed(2)}A · Z=${comp.impedanceZ.toFixed(1)}Ω`
           : `${comp.effectiveV.toFixed(1)}V · ${comp.currentA.toFixed(2)}A · ${comp.totalR.toFixed(0)}Ω`,
-        cls: 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200',
+        cls: isLight
+          ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+          : 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200',
       };
     }
     if (coulombSummary) {
       return {
         text: `قوة كولوم: ${coulombSummary.forceN.toFixed(2)} N (${coulombSummary.repulsive ? 'تنافر' : 'تجاذب'} · ${coulombSummary.distCm} cm)`,
-        cls: 'border-sky-400/60 bg-sky-500/20 text-sky-200',
+        cls: isLight
+          ? 'border-blue-300 bg-blue-50 text-blue-700'
+          : 'border-sky-400/60 bg-sky-500/20 text-sky-200',
       };
     }
     if (circuitAnalysis.anyOpenSwitch) {
-      return { text: 'المفتاح مفصول (0.00 A)', cls: 'border-red-400/50 bg-red-500/20 text-red-200' };
+      return {
+        text: 'المفتاح مفصول (0.00 A)',
+        cls: isLight
+          ? 'border-red-300 bg-red-50 text-red-700'
+          : 'border-red-400/50 bg-red-500/20 text-red-200',
+      };
     }
     if (comp?.missingPolarity === 'neg') {
       return {
         text: 'ناقص السلك السالب (− أزرق) — 0.00 A',
-        cls: 'border-amber-400/55 bg-amber-500/20 text-amber-200',
+        cls: isLight
+          ? 'border-amber-300 bg-amber-50 text-amber-800'
+          : 'border-amber-400/55 bg-amber-500/20 text-amber-200',
       };
     }
     if (comp?.missingPolarity === 'pos') {
       return {
         text: 'ناقص السلك الموجب (+ أحمر) — 0.00 A',
-        cls: 'border-amber-400/55 bg-amber-500/20 text-amber-200',
+        cls: isLight
+          ? 'border-amber-300 bg-amber-50 text-amber-800'
+          : 'border-amber-400/55 bg-amber-500/20 text-amber-200',
       };
     }
     if (comp?.hasOpenLoop) {
       return {
         text: 'دارة مفتوحة — وصّل سلك راجع لإغلاقها',
-        cls: 'border-amber-400/55 bg-amber-500/20 text-amber-200',
+        cls: isLight
+          ? 'border-amber-300 bg-amber-50 text-amber-800'
+          : 'border-amber-400/55 bg-amber-500/20 text-amber-200',
       };
     }
     if (circuitAnalysis.anySource && customWires.length === 0) {
       return {
         text: 'اربط الأسلاك (+ أحمر و − أزرق)',
-        cls: 'border-sky-400/45 bg-blue-500/20 text-sky-200',
+        cls: isLight
+          ? 'border-blue-300 bg-blue-50 text-blue-700'
+          : 'border-sky-400/45 bg-blue-500/20 text-sky-200',
       };
     }
     if (!running) {
-      return { text: 'متوقف (0.00 A)', cls: 'border-slate-500/50 bg-slate-800/80 text-slate-200' };
+      return {
+        text: 'متوقف (0.00 A)',
+        cls: isLight
+          ? 'border-slate-300 bg-slate-100 text-slate-600'
+          : 'border-slate-500/50 bg-slate-800/80 text-slate-200',
+      };
     }
     return null;
-  }, [items.length, circuitAnalysis, coulombSummary, customWires.length, running]);
+  }, [items.length, circuitAnalysis, coulombSummary, customWires.length, running, isLight]);
 
   // Live Ohm's Law calculation strip driven by the real closed-loop circuit solver + kernel
   const liveOhmReadout = useMemo(() => {
@@ -2828,6 +3145,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         powerW: closed ? comp.powerW : result.totalPowerW,
         closed,
         isAc: comp.isAc,
+        isShortCircuit: comp.isShortCircuit,
         topology: comp.topology,
       };
     }
@@ -2847,6 +3165,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
       powerW: result.totalPowerW,
       closed: false,
       isAc: false,
+      isShortCircuit: false,
       topology: 'single' as const,
     };
   }, [circuitAnalysis.primaryComp, items, running]);
@@ -2930,19 +3249,23 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             }}
             className={`flex shrink-0 items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition sm:px-2.5 sm:text-xs whitespace-nowrap ${
               repairOpen
-                ? 'border-emerald-400 bg-emerald-500 text-[#061020]'
+                ? 'border-emerald-500 bg-emerald-500 text-white'
                 : circuitDiagnostics.healthy
-                  ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                  ? isLight
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                    : 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
                   : circuitDiagnostics.issues.length > 0
-                    ? 'border-amber-400/55 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
-                    : 'border-sky-500/30 bg-[#0e203d] text-sky-100 hover:bg-[#142d54]'
+                    ? isLight
+                      ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                      : 'border-amber-400/55 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                    : surfaceBtn
             }`}
           >
             <Wrench className="h-3.5 w-3.5" />
             <span className="sm:hidden">إصلاح</span>
             <span className="hidden sm:inline">إصلاح الدائرة</span>
             {circuitDiagnostics.issues.length > 0 && !circuitDiagnostics.healthy && (
-              <span className="rounded-full bg-[#38bdf8] px-1.5 text-[10px] font-extrabold text-[#061020]">
+              <span className="rounded-full bg-[#2563eb] px-1.5 text-[10px] font-extrabold text-white">
                 {circuitDiagnostics.issues.length}
               </span>
             )}
@@ -2950,14 +3273,51 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
 
           {presetsOpen && (
             <div
-              className={`animate-hud-drop absolute right-2 top-full z-40 mt-1.5 flex w-64 flex-col gap-1 rounded-2xl border p-2 text-xs shadow-2xl ${surfacePanel}`}
+              className={`animate-hud-drop absolute right-2 top-full z-40 mt-1.5 flex w-68 flex-col gap-1 rounded-2xl border p-2 text-xs shadow-2xl ${surfacePanel}`}
             >
+              {circuitItems.length > 0 && (
+                <div
+                  className={`mb-1 rounded-xl border p-2 ${
+                    isLight ? 'border-blue-200 bg-blue-50/70' : 'border-sky-500/30 bg-[#0b1f3d]'
+                  }`}
+                >
+                  <div className={`mb-1.5 text-[10px] font-extrabold ${isLight ? 'text-blue-800' : 'text-sky-200'}`}>
+                    تعديل ربط دارتك الحالية (دون مسح أدواتك):
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => rewireCurrentCircuit('series')}
+                      className="rounded-lg bg-emerald-600 px-2 py-1 text-[11px] font-extrabold text-white transition hover:bg-emerald-500"
+                    >
+                      توالي
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => rewireCurrentCircuit('parallel')}
+                      className="rounded-lg bg-amber-500 px-2 py-1 text-[11px] font-extrabold text-[#0f172a] transition hover:bg-amber-400"
+                    >
+                      توازي
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => rewireCurrentCircuit('short')}
+                      className="rounded-lg bg-red-600 px-2 py-1 text-[11px] font-extrabold text-white transition hover:bg-red-500"
+                    >
+                      قصيرة
+                    </button>
+                  </div>
+                  {rewireNotice && (
+                    <p className="mt-1 text-[10px] font-bold text-red-500">{rewireNotice}</p>
+                  )}
+                </div>
+              )}
               <div
                 className={`px-2 py-1 text-[10px] font-bold ${
                   isLight ? 'text-slate-500' : 'text-sky-300/80'
                 }`}
               >
-                اختر تجربة جاهزة وموصولة للعرض المباشر:
+                أو اختر تجربة جاهزة وموصولة للعرض:
               </div>
               {[
                 { id: 'ohm_live' as const, title: 'دارة قانون أوم (12V)', desc: 'بطارية · أميتر · مقاومة · فولتميتر' },
@@ -2987,7 +3347,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
 
           {statusPill && (
             <span
-              className={`hidden md:inline-block rounded-lg border px-2.5 py-1 font-mono-num text-[11px] font-bold whitespace-nowrap ${statusPill.cls}`}
+              className={`hidden md:inline-block rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap ${statusPill.cls}`}
             >
               {statusPill.text}
             </span>
@@ -3043,7 +3403,9 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                 type="button"
                 onClick={onToggleRunning}
                 className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold ${
-                  running ? 'bg-[#38bdf8] text-[#061020]' : 'bg-emerald-500 text-[#061020]'
+                  running
+                    ? 'bg-[#2563eb] text-white hover:bg-[#1d4ed8]'
+                    : 'bg-emerald-500 text-white hover:bg-emerald-400'
                 }`}
                 title="تشغيل / إيقاف"
               >
@@ -3053,8 +3415,12 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             <button
               type="button"
               onClick={() => setShowLabels((v) => !v)}
-              className={`rounded-lg p-1.5 transition ${
-                showLabels ? 'bg-blue-500/30 text-sky-300' : 'text-slate-400 hover:text-sky-200'
+              className={`rounded-lg border p-1.5 transition ${
+                showLabels
+                  ? isLight
+                    ? 'border-blue-300 bg-blue-50 text-[#2563eb]'
+                    : 'border-sky-400/45 bg-blue-500/30 text-sky-300'
+                  : surfaceBtn
               }`}
               title="إظهار / إخفاء أسماء الأدوات"
             >
@@ -3065,8 +3431,10 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
               onClick={() => setFreeMove((v) => !v)}
               className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold transition whitespace-nowrap ${
                 freeMove
-                  ? 'border-sky-400/45 bg-[#10254a] text-sky-200'
-                  : 'border-slate-600/60 bg-[#0d1c36] text-slate-300'
+                  ? isLight
+                    ? 'border-blue-300 bg-blue-50 text-[#1d4ed8]'
+                    : 'border-sky-400/45 bg-[#10254a] text-sky-200'
+                  : surfaceBtn
               }`}
               title="التبديل بين التحريك الحر والمحاذاة للشبكة"
             >
@@ -3076,8 +3444,12 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             <button
               type="button"
               onClick={() => setShowGrid((v) => !v)}
-              className={`rounded-lg p-1.5 transition ${
-                showGrid ? 'bg-blue-500/30 text-sky-300' : 'text-slate-400 hover:text-sky-200'
+              className={`rounded-lg border p-1.5 transition ${
+                showGrid
+                  ? isLight
+                    ? 'border-blue-300 bg-blue-50 text-[#2563eb]'
+                    : 'border-sky-400/45 bg-blue-500/30 text-sky-300'
+                  : surfaceBtn
               }`}
               title="إظهار / إخفاء شبكة التثبيت"
             >
@@ -3086,7 +3458,11 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             <button
               type="button"
               onClick={handleClearTable}
-              className="flex items-center gap-1 rounded-lg border border-red-400/40 bg-red-500/15 px-2 py-1.5 text-[11px] font-bold text-red-200 hover:bg-red-500/25 whitespace-nowrap"
+              className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold whitespace-nowrap ${
+                isLight
+                  ? 'border-red-200 bg-red-50 text-red-600 hover:bg-red-100'
+                  : 'border-red-400/40 bg-red-500/15 text-red-200 hover:bg-red-500/25'
+              }`}
               title="تفريغ الطاولة"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -3120,8 +3496,8 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                   onToggleRunning();
                   setMoreMenuOpen(false);
                 }}
-                className={`flex items-center justify-center gap-1 rounded-lg py-1.5 ${
-                  running ? 'bg-[#38bdf8] text-[#061020]' : 'bg-emerald-500 text-[#061020]'
+                className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-white ${
+                  running ? 'bg-[#2563eb]' : 'bg-emerald-500'
                 }`}
               >
                 {running ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -3131,21 +3507,27 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             <button
               type="button"
               onClick={() => setShowLabels((v) => !v)}
-              className={`rounded-lg py-1.5 ${showLabels ? 'bg-blue-500/35 text-sky-100' : 'bg-[#0e203d] text-slate-300'}`}
+              className={`rounded-lg py-1.5 ${
+                showLabels ? 'bg-[#2563eb] text-white' : subtleBtn
+              }`}
             >
               {showLabels ? 'إخفاء الأسماء' : 'إظهار الأسماء'}
             </button>
             <button
               type="button"
               onClick={() => setFreeMove((v) => !v)}
-              className={`rounded-lg py-1.5 ${freeMove ? 'bg-blue-500/35 text-sky-100' : 'bg-[#0e203d] text-slate-300'}`}
+              className={`rounded-lg py-1.5 ${
+                freeMove ? 'bg-[#2563eb] text-white' : subtleBtn
+              }`}
             >
               {freeMove ? 'تحريك: حر' : 'تحريك: شبكة'}
             </button>
             <button
               type="button"
               onClick={() => setShowGrid((v) => !v)}
-              className={`rounded-lg py-1.5 ${showGrid ? 'bg-blue-500/35 text-sky-100' : 'bg-[#0e203d] text-slate-300'}`}
+              className={`rounded-lg py-1.5 ${
+                showGrid ? 'bg-[#2563eb] text-white' : subtleBtn
+              }`}
             >
               {showGrid ? 'إخفاء الشبكة' : 'إظهار الشبكة'}
             </button>
@@ -3155,7 +3537,9 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                 handleClearTable();
                 setMoreMenuOpen(false);
               }}
-              className="flex items-center justify-center gap-1 rounded-lg bg-red-500/20 py-1.5 text-red-200"
+              className={`flex items-center justify-center gap-1 rounded-lg py-1.5 ${
+                isLight ? 'bg-red-50 text-red-600' : 'bg-red-500/20 text-red-200'
+              }`}
             >
               <Trash2 className="h-3.5 w-3.5" />
               تفريغ الطاولة
@@ -3166,8 +3550,14 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
 
       {/* Dedicated Wire Color Strip (Row 2) */}
       {wireMode && (
-        <div className="z-10 flex shrink-0 items-center justify-between gap-2 border-b border-sky-500/30 bg-[#0b1f3d] px-2.5 py-1.5 text-[11px]">
-          <span className="shrink-0 font-bold text-sky-200">اختر لون السلك:</span>
+        <div
+          className={`z-10 flex shrink-0 items-center justify-between gap-2 border-b px-2.5 py-1.5 text-[11px] ${
+            isLight
+              ? 'border-blue-200 bg-[#eff6ff] text-slate-800'
+              : 'border-sky-500/30 bg-[#0b1f3d] text-sky-200'
+          }`}
+        >
+          <span className="shrink-0 font-bold">اختر لون السلك:</span>
           <div className="flex items-center gap-1.5">
             {WIRE_COLORS.map((wc, idx) => (
               <button
@@ -3176,8 +3566,8 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                 onClick={() => setSelectedWireOptIdx(idx)}
                 className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 font-bold transition whitespace-nowrap ${
                   selectedWireOptIdx === idx
-                    ? 'border-sky-300 bg-[#2563eb] text-white shadow-sm'
-                    : 'border-sky-500/35 bg-[#09162b] text-sky-100 hover:border-sky-400'
+                    ? 'border-blue-500 bg-[#2563eb] text-white shadow-sm'
+                    : surfaceBtn
                 }`}
               >
                 <span
@@ -3193,7 +3583,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
 
       {/* Main R3F 3D Canvas — supports HTML5 drag-and-drop directly from the bottom tray */}
       <div
-        className="relative min-h-[175px] w-full flex-1 sm:min-h-[260px] md:min-h-[280px]"
+        className="relative min-h-[155px] w-full flex-1 sm:min-h-[190px] md:min-h-[200px]"
         onDragOver={(e) => {
           const kind = externalDragKindRef.current;
           if (!kind) return;
@@ -3221,28 +3611,126 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           }
         }}
       >
-        {/* Compact Single-Row Floating Inspector (no overlap with zoom dock or center canvas!) */}
-        {!hudHidden && selectedItem && selectedSpec && (
+        {/* Compact Tap-to-Edit Inspector (appears ONLY when user taps an apparatus) */}
+        {!hudHidden && selectedItem && selectedSpec && (() => {
+          const isSelectedToggle = TOGGLE_KINDS.has(selectedItem.kind);
+          const isSelectedAdjustable =
+            !isSelectedToggle &&
+            selectedSpec.category !== 'meters' &&
+            selectedSpec.maxValue > selectedSpec.minValue;
+          const formattedVal = Number(
+            selectedItem.value.toFixed(selectedSpec.stepValue < 1 ? 1 : 0)
+          );
+          const updateSelectedVal = (nextVal: number) => {
+            onChangeItems(
+              items.map((it) => (it.id === selectedItem.id ? { ...it, value: nextVal } : it))
+            );
+          };
+          return (
           <div className="animate-hud-drop pointer-events-none absolute right-2 top-11 z-20 flex max-w-[calc(100%-16px)] flex-col items-end gap-1 sm:top-2">
             <div
-              className={`pointer-events-auto flex items-center gap-1.5 rounded-xl border px-2 py-1 text-xs shadow-lg ${surfacePanel}`}
+              className={`pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 rounded-xl border px-2 py-1 text-xs shadow-lg ${surfacePanel}`}
             >
               <span
                 className="h-3.5 w-1 shrink-0 rounded-full"
                 style={{ backgroundColor: selectedSpec.accent }}
               />
-              <span className="max-w-[110px] truncate text-[11px] font-extrabold sm:max-w-[180px] sm:text-xs">
+              <span className="max-w-[115px] truncate text-[11px] font-extrabold sm:max-w-[180px] sm:text-xs">
                 {selectedSpec.shortLabel}
               </span>
-              <span
-                className={`hidden shrink-0 font-mono-num text-[10px] font-semibold sm:inline ${
-                  isLight ? 'text-blue-700' : 'text-sky-300'
-                }`}
-              >
-                {typeof selectedItem.x === 'number' && typeof selectedItem.z === 'number'
-                  ? `(${selectedItem.x.toFixed(1)}, ${selectedItem.z.toFixed(1)})`
-                  : BENCH_SLOTS[selectedItem.slotIndex]?.label}
-              </span>
+
+              {selectedItem.kind === 'switch_3way' && (
+                <div className="flex items-center gap-0.5 rounded-lg border border-slate-300/60 px-0.5 py-0.5 dark:border-sky-500/30">
+                  {(
+                    [
+                      [1, 'شحن'],
+                      [0, '0'],
+                      [-1, 'تفريغ'],
+                    ] as const
+                  ).map(([v, lbl]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => updateSelectedVal(v)}
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold transition ${
+                        selectedItem.value === v
+                          ? v === 0
+                            ? 'bg-red-500 text-white'
+                            : v < 0
+                              ? 'bg-amber-500 text-[#0f172a]'
+                              : 'bg-emerald-500 text-white'
+                          : subtleBtn
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {isSelectedToggle && selectedItem.kind !== 'switch_3way' && (
+                <button
+                  type="button"
+                  onClick={() => updateSelectedVal(selectedItem.value > 0 ? 0 : 1)}
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap transition ${
+                    selectedItem.value > 0
+                      ? 'bg-emerald-500 text-white hover:bg-emerald-400'
+                      : 'bg-red-500 text-white hover:bg-red-400'
+                  }`}
+                >
+                  {selectedItem.kind === 'pn_diode'
+                    ? selectedItem.value > 0
+                      ? 'أمامي'
+                      : 'عكسي'
+                    : selectedItem.value > 0
+                      ? 'مغلق / شغّال'
+                      : 'مفتوح / مطفأ'}
+                </button>
+              )}
+
+              {isSelectedAdjustable && (
+                <div
+                  className={`flex items-center gap-0.5 rounded-lg border px-1 py-0.5 ${
+                    isLight ? 'border-slate-200 bg-[#f8fafc]' : 'border-sky-500/30 bg-[#061020]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateSelectedVal(
+                        Math.max(
+                          selectedSpec.minValue,
+                          Number((selectedItem.value - selectedSpec.stepValue).toFixed(2))
+                        )
+                      )
+                    }
+                    disabled={selectedItem.value <= selectedSpec.minValue}
+                    className={`flex h-5 w-5 items-center justify-center rounded text-xs font-black transition disabled:opacity-35 ${subtleBtn}`}
+                    title={`إنقاص ${selectedSpec.shortLabel}`}
+                  >
+                    −
+                  </button>
+                  <span className="min-w-[40px] px-1 text-center font-mono-num text-[10px] font-extrabold whitespace-nowrap">
+                    {selectedSpec.unitLabel ? `${formattedVal} ${selectedSpec.unitLabel}` : formattedVal}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateSelectedVal(
+                        Math.min(
+                          selectedSpec.maxValue,
+                          Number((selectedItem.value + selectedSpec.stepValue).toFixed(2))
+                        )
+                      )
+                    }
+                    disabled={selectedItem.value >= selectedSpec.maxValue}
+                    className={`flex h-5 w-5 items-center justify-center rounded text-xs font-black transition disabled:opacity-35 ${subtleBtn}`}
+                    title={`زيادة ${selectedSpec.shortLabel}`}
+                  >
+                    +
+                  </button>
+                </div>
+              )}
 
               <span className={`mx-0.5 h-4 w-px ${isLight ? 'bg-slate-200' : 'bg-sky-500/25'}`} />
 
@@ -3333,12 +3821,13 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
               </div>
             )}
           </div>
-        )}
+          );
+        })()}
         <Canvas
           style={{ touchAction: 'none' }}
           shadows={!isSoftwareGl}
           dpr={isSoftwareGl ? 1 : [1, 1.75]}
-          camera={{ position: [0, 11.4, 2.35], fov: 38, near: 0.1, far: 80 }}
+          camera={{ position: [0, 8.2, 6.2], fov: 38, near: 0.1, far: 80 }}
           gl={{
             antialias: !isSoftwareGl,
             alpha: false,
@@ -3448,11 +3937,6 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                   running={running}
                   liveState={liveStateById[item.id]}
                   onClick={() => handleInstrumentClick(item)}
-                  onAdjustValue={(nextVal) =>
-                    onChangeItems(
-                      items.map((it) => (it.id === item.id ? { ...it, value: nextVal } : it))
-                    )
-                  }
                   onStartDrag={(point, _pointerId, clientX, clientY) =>
                     handleStartDragItem(item, point, clientX, clientY)
                   }
@@ -3486,8 +3970,8 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           />
         </Canvas>
 
-        {/* Compact Horizontal 3D Camera Controls Dock at Top-Left (never blocks the bench or inspector!) */}
-        {(onZoomIn || onZoomOut || onResetCamera) && (
+        {/* Compact Horizontal 3D Camera Controls Dock at Top-Left (hidden when HUD is hidden) */}
+        {!hudHidden && (onZoomIn || onZoomOut || onResetCamera) && (
           <div
             className={`pointer-events-auto absolute left-2 top-2 z-20 flex flex-row items-center gap-0.5 rounded-xl border p-0.5 shadow-lg ${surfacePanel}`}
           >
@@ -3536,20 +4020,26 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           </div>
         )}
 
-        {/* Floating Circuit Repair & Diagnostics Overlay — solid dark navy, no backdrop-blur over WebGL */}
+        {/* Floating Circuit Repair & Diagnostics Overlay */}
         {repairOpen && (
-          <div className="animate-hud-pop absolute inset-x-2 top-2 z-30 max-h-[48%] overflow-y-auto rounded-xl border border-emerald-400/45 bg-[#09162b]/95 p-2.5 text-xs shadow-2xl">
+          <div
+            className={`animate-hud-pop absolute inset-x-2 top-2 z-30 max-h-[48%] overflow-y-auto rounded-xl border p-2.5 text-xs shadow-2xl ${surfacePanel}`}
+          >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-1.5 font-extrabold text-sky-50">
+              <div className="flex min-w-0 items-center gap-1.5 font-extrabold">
                 {circuitDiagnostics.healthy ? (
                   <>
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                    <span className="truncate text-emerald-300">الدائرة مغلقة وتعمل!</span>
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                    <span className={isLight ? 'truncate text-emerald-700' : 'truncate text-emerald-300'}>
+                      {circuitAnalysis.primaryComp?.isShortCircuit
+                        ? 'دارة قصيرة فعّالة (مسار مباشر)'
+                        : 'الدائرة مغلقة وتعمل!'}
+                    </span>
                   </>
                 ) : (
                   <>
-                    <Wrench className="h-4 w-4 shrink-0 text-sky-300" />
-                    <span className="truncate">إصلاح الدائرة</span>
+                    <Wrench className="h-4 w-4 shrink-0 text-[#2563eb]" />
+                    <span className="truncate">إصلاح وتعديل الدائرة</span>
                   </>
                 )}
               </div>
@@ -3559,7 +4049,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                   <button
                     type="button"
                     onClick={handleAutoRepairCircuit}
-                    className="flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-1 text-[10px] font-extrabold text-[#061020] hover:bg-emerald-400 whitespace-nowrap"
+                    className="flex items-center gap-1 rounded-lg bg-emerald-500 px-2 py-1 text-[10px] font-extrabold text-white hover:bg-emerald-400 whitespace-nowrap"
                   >
                     <Zap className="h-3 w-3" />
                     إصلاح تلقائي
@@ -3568,7 +4058,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                 <button
                   type="button"
                   onClick={() => setRepairOpen(false)}
-                  className="rounded-md bg-[#142d54] p-1 text-sky-100 hover:bg-[#1e3f73]"
+                  className={`rounded-md p-1 transition ${subtleBtn}`}
                   title="إغلاق"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -3576,13 +4066,57 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
               </div>
             </div>
 
+            {circuitItems.length > 0 && (
+              <div
+                className={`mt-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 ${
+                  isLight ? 'border-slate-200 bg-slate-50' : 'border-sky-500/25 bg-[#0b1f3d]'
+                }`}
+              >
+                <span className={`text-[10px] font-extrabold ${isLight ? 'text-slate-700' : 'text-sky-200'}`}>
+                  تعديل ربط دارتك الحالية:
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => rewireCurrentCircuit('series')}
+                    className="rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold text-white hover:bg-emerald-500 whitespace-nowrap"
+                  >
+                    توالي
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => rewireCurrentCircuit('parallel')}
+                    className="rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-[#0f172a] hover:bg-amber-400 whitespace-nowrap"
+                  >
+                    توازي
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => rewireCurrentCircuit('short')}
+                    className="rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-extrabold text-white hover:bg-red-500 whitespace-nowrap"
+                  >
+                    قصيرة
+                  </button>
+                </div>
+                {rewireNotice && (
+                  <p className="w-full text-[10px] font-bold text-red-500">{rewireNotice}</p>
+                )}
+              </div>
+            )}
+
             {missingWireHint && (
-              <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-sky-400/45 bg-[#0e2242] px-2 py-1 text-[11px] font-bold text-sky-100">
+              <div
+                className={`mt-1.5 flex items-center justify-between gap-2 rounded-lg border px-2 py-1 text-[11px] font-bold ${
+                  isLight
+                    ? 'border-blue-200 bg-blue-50 text-blue-900'
+                    : 'border-sky-400/45 bg-[#0e2242] text-sky-100'
+                }`}
+              >
                 <span className="truncate">⚡ {missingWireHint.label}</span>
                 <button
                   type="button"
                   onClick={handleConnectSingleMissingWire}
-                  className="shrink-0 rounded-md bg-sky-400 px-2 py-0.5 text-[10px] font-extrabold text-[#061020] whitespace-nowrap"
+                  className="shrink-0 rounded-md bg-[#2563eb] px-2 py-0.5 text-[10px] font-extrabold text-white whitespace-nowrap"
                 >
                   وصّل
                 </button>
@@ -3594,7 +4128,11 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                 {circuitDiagnostics.issues.map((issue) => (
                   <div
                     key={issue.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-sky-500/25 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-100"
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1 text-[10px] ${
+                      isLight
+                        ? 'border-amber-200 bg-amber-50 text-amber-900'
+                        : 'border-sky-500/25 bg-amber-500/10 text-amber-100'
+                    }`}
                   >
                     <span>• {issue.text}</span>
                     {issue.fixLabel && issue.onFix && (
@@ -3611,25 +4149,29 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
               </div>
             )}
 
-            <div className="mt-1.5 flex items-center gap-1 overflow-x-auto border-t border-sky-500/25 pt-1.5">
+            <div
+              className={`mt-1.5 flex items-center gap-1 overflow-x-auto border-t pt-1.5 ${
+                isLight ? 'border-slate-200' : 'border-sky-500/25'
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => loadRepairChallenge('switch_wire')}
-                className="shrink-0 rounded-md border border-sky-500/35 bg-[#0e203d] px-2 py-0.5 text-[10px] font-bold text-sky-200 hover:bg-[#142d54] whitespace-nowrap"
+                className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${surfaceBtn}`}
               >
                 1. مفتاح + سلك
               </button>
               <button
                 type="button"
                 onClick={() => loadRepairChallenge('unwired_ohm')}
-                className="shrink-0 rounded-md border border-sky-500/35 bg-[#0e203d] px-2 py-0.5 text-[10px] font-bold text-sky-200 hover:bg-[#142d54] whitespace-nowrap"
+                className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${surfaceBtn}`}
               >
                 2. دارة أوم
               </button>
               <button
                 type="button"
                 onClick={() => loadRepairChallenge('blown_fuse')}
-                className="shrink-0 rounded-md border border-sky-500/35 bg-[#0e203d] px-2 py-0.5 text-[10px] font-bold text-sky-200 hover:bg-[#142d54] whitespace-nowrap"
+                className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${surfaceBtn}`}
               >
                 3. فاصم محترق
               </button>
@@ -3637,10 +4179,10 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           </div>
         )}
 
-        {/* Real-time Ohm's Law Calculation HUD (V, R, I = V / R, P = V · I, topology) */}
-        {!hudHidden && liveOhmReadout && !repairOpen && (
+        {/* Real-time Ohm's Law Calculation HUD (V, R, I = V / R, P = V · I, topology) with X dismiss */}
+        {!hudHidden && !ohmReadoutHidden && liveOhmReadout && !repairOpen && (
           <div
-            className={`pointer-events-none absolute bottom-2 right-2 z-10 flex items-center gap-2 rounded-xl border px-2.5 py-1.5 font-mono-num text-[11px] shadow-lg sm:gap-3 sm:px-3 ${surfacePanel}`}
+            className={`pointer-events-auto absolute bottom-2 right-2 z-10 flex items-center gap-2 rounded-xl border px-2.5 py-1.5 font-mono-num text-[11px] shadow-lg sm:gap-3 sm:px-3 ${surfacePanel}`}
           >
             <div className="flex flex-col leading-tight">
               <span className={`text-[9px] font-bold ${isLight ? 'text-blue-600' : 'text-sky-400'}`}>V</span>
@@ -3663,9 +4205,11 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
               <span
                 className={`font-extrabold ${
                   liveOhmReadout.closed
-                    ? isLight
-                      ? 'text-emerald-600'
-                      : 'text-emerald-300'
+                    ? liveOhmReadout.isShortCircuit
+                      ? 'text-red-500'
+                      : isLight
+                        ? 'text-emerald-600'
+                        : 'text-emerald-300'
                     : 'text-slate-400'
                 }`}
               >
@@ -3681,21 +4225,36 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             </div>
             {liveOhmReadout.closed && (
               <>
-                <span className={`hidden md:inline-block h-5 w-px ${isLight ? 'bg-slate-200' : 'bg-sky-500/30'}`} />
-                <div className="hidden md:flex flex-col leading-tight">
+                <span className={`h-5 w-px ${isLight ? 'bg-slate-200' : 'bg-sky-500/30'}`} />
+                <div className="flex flex-col leading-tight">
                   <span className={`text-[9px] font-bold ${isLight ? 'text-blue-600' : 'text-sky-400'}`}>الربط</span>
-                  <span className="font-sans text-[11px] font-extrabold">
-                    {liveOhmReadout.topology === 'parallel'
-                      ? 'توازي'
-                      : liveOhmReadout.topology === 'series'
-                        ? 'توالي'
-                        : liveOhmReadout.topology === 'mixed'
-                          ? 'مركّب'
-                          : 'مفرد'}
+                  <span
+                    className={`font-sans text-[11px] font-extrabold ${
+                      liveOhmReadout.topology === 'short' ? 'text-red-500' : ''
+                    }`}
+                  >
+                    {liveOhmReadout.topology === 'short'
+                      ? 'قصيرة'
+                      : liveOhmReadout.topology === 'parallel'
+                        ? 'توازي'
+                        : liveOhmReadout.topology === 'series'
+                          ? 'توالي'
+                          : liveOhmReadout.topology === 'mixed'
+                            ? 'مركّب'
+                            : 'مفرد'}
                   </span>
                 </div>
               </>
             )}
+            <button
+              type="button"
+              onClick={() => setOhmReadoutHidden(true)}
+              className={`mr-0.5 rounded-md p-0.5 transition ${subtleBtn}`}
+              title="إخفاء بطاقة القياس"
+              aria-label="إخفاء بطاقة القياس"
+            >
+              <X className="h-3 w-3" />
+            </button>
           </div>
         )}
 
@@ -3703,7 +4262,11 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         {hudHidden && (
           <button
             type="button"
-            onClick={() => setHudHidden(false)}
+            onClick={() => {
+              setHudHidden(false);
+              setOhmReadoutHidden(false);
+              setEmptyBannerDismissed(false);
+            }}
             className={`animate-hud-pop pointer-events-auto absolute bottom-2 right-2 z-20 flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold shadow-lg ${surfacePanel}`}
           >
             <Eye className="h-3.5 w-3.5 text-[#2563eb]" />
@@ -3728,11 +4291,20 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
               : `انقر على الجهاز الأول (${activeWireOpt.terminal === 'pos' ? 'موجب + أحمر' : activeWireOpt.terminal === 'neg' ? 'سالب − أزرق' : 'تأريض E'})`}
           </div>
         )}
-        {!hudHidden && !armedKind && !wireMode && items.length === 0 && (
+        {!hudHidden && !emptyBannerDismissed && !armedKind && !wireMode && items.length === 0 && (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex flex-col items-center gap-2 px-3">
             <div
-              className={`pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border px-3 py-2 text-center text-[11px] font-bold shadow-lg ${surfacePanel}`}
+              className={`pointer-events-auto relative flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border py-2 pl-7 pr-3 text-center text-[11px] font-bold shadow-lg ${surfacePanel}`}
             >
+              <button
+                type="button"
+                onClick={() => setEmptyBannerDismissed(true)}
+                className={`absolute left-1.5 top-1.5 rounded-md p-0.5 transition ${subtleBtn}`}
+                title="إخفاء"
+                aria-label="إخفاء"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
               <span className="w-full sm:w-auto">اختر دائرة سريعة أو أضف أدوات من الأسفل:</span>
               <button
                 type="button"
@@ -3774,7 +4346,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           isLight ? 'border-slate-200 bg-white' : 'border-sky-500/30 bg-[#09162b]'
         }`}
       >
-        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto px-2.5 py-1.5 md:flex-wrap md:overflow-x-visible">
+        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto px-2.5 py-1 touch-pan-x">
           <button
             type="button"
             onClick={() => setTrayOpen((v) => !v)}
@@ -3940,9 +4512,17 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
                       <span className="text-[11px] font-bold leading-tight whitespace-nowrap">
                         {tool.shortLabel}
                       </span>
-                      <Plus className={`h-3.5 w-3.5 shrink-0 ${isArmed ? 'text-white' : 'text-sky-400'}`} />
+                      <Plus
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          isArmed ? 'text-white' : isLight ? 'text-[#2563eb]' : 'text-sky-400'
+                        }`}
+                      />
                     </div>
-                    <span className={`text-[9px] font-medium whitespace-nowrap ${isArmed ? 'text-sky-100' : 'text-sky-300/70'}`}>
+                    <span
+                      className={`text-[9px] font-semibold whitespace-nowrap ${
+                        isArmed ? 'text-sky-100' : isLight ? 'text-slate-500' : 'text-sky-300/70'
+                      }`}
+                    >
                       {tool.categoryLabel}
                     </span>
                   </button>

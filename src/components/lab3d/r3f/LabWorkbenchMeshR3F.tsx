@@ -62,11 +62,10 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
 
   return (
     <group>
-      {/* Brushed dark-navy anodized laboratory slab */}
+      {/* Brushed anodized laboratory slab (avoid casting a skewed box shadow past back edge onto floor) */}
       <mesh
         position={[0, -0.22, 0]}
         receiveShadow
-        castShadow
         onClick={(e) => {
           e.stopPropagation();
           if (armedToPlace && onClickMatPoint) {
@@ -211,17 +210,21 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
 
       {/* Designer Rear Organizer Strip & Realistic Studio Props (clear of active circuit area) */}
       <group position={[0, 0.004, -3.19]}>
-        {/* Anodized navy rear power bar with electric-blue trim */}
+        {/* Rear power bar harmonized with table theme */}
         <mesh position={[0, 0.055, 0]} castShadow receiveShadow>
           <boxGeometry args={[3.4, 0.11, 0.34]} />
-          <meshStandardMaterial color="#091529" roughness={0.36} metalness={0.72} />
+          <meshStandardMaterial
+            color={isLight ? '#cbd5e1' : '#091529'}
+            roughness={0.36}
+            metalness={isLight ? 0.45 : 0.72}
+          />
         </mesh>
         <mesh position={[0, 0.112, 0.09]}>
           <boxGeometry args={[3.28, 0.012, 0.032]} />
           <meshStandardMaterial
-            color="#38bdf8"
+            color={isLight ? '#2563eb' : '#38bdf8'}
             emissive="#2563eb"
-            emissiveIntensity={0.75}
+            emissiveIntensity={isLight ? 0.4 : 0.75}
             roughness={0.22}
             metalness={0.32}
           />
@@ -235,7 +238,7 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
         {[-0.95, -0.25, 0.45].map((px, i) => (
           <mesh key={i} position={[px, 0.113, -0.03]}>
             <boxGeometry args={[0.36, 0.008, 0.16]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.6} />
+            <meshStandardMaterial color={isLight ? '#64748b' : '#1e293b'} roughness={0.6} />
           </mesh>
         ))}
 
@@ -255,7 +258,11 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
         <group position={[-3.15, 0, 0.02]}>
           <mesh position={[0, 0.018, 0]} receiveShadow>
             <boxGeometry args={[1.05, 0.036, 0.36]} />
-            <meshStandardMaterial color="#14233c" roughness={0.46} metalness={0.48} />
+            <meshStandardMaterial
+              color={isLight ? '#94a3b8' : '#14233c'}
+              roughness={0.46}
+              metalness={0.48}
+            />
           </mesh>
           {[
             { x: -0.32, r: 0.11, h: 0.18 },
@@ -315,24 +322,24 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
         </group>
       ))}
 
-      {/* Grounded ContactShadows across the ESD mat */}
+      {/* Grounded ContactShadows across the ESD mat (strictly inside mat bounds) */}
       {!isSoftwareGl && (
         <ContactShadows
           position={[0, 0.008, 0.14]}
-          opacity={isLight ? 0.24 : 0.44}
-          scale={11.5}
-          blur={1.9}
-          far={2.6}
+          opacity={isLight ? 0.16 : 0.4}
+          scale={5.8}
+          blur={2.1}
+          far={2.2}
           resolution={512}
-          color={isLight ? '#334155' : '#020617'}
+          color={isLight ? '#475569' : '#020617'}
           frames={1}
         />
       )}
 
-      {/* Deep slate-navy studio floor */}
+      {/* Seamless studio floor */}
       <mesh position={[0, -1.75, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[76, 76]} />
-        <meshStandardMaterial map={floorTexture} roughness={0.9} metalness={0.06} />
+        <meshStandardMaterial map={floorTexture} roughness={0.92} metalness={0.04} />
       </mesh>
 
       {/* Live electric-blue drop target ring during HTML5 palette drag-and-drop */}
@@ -363,8 +370,12 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
               ? '#7dd3fc'
               : '#38bdf8'
             : isOccupied
-              ? '#334155'
-              : '#1e40af';
+              ? isLight
+                ? '#94a3b8'
+                : '#334155'
+              : isLight
+                ? '#60a5fa'
+                : '#1e40af';
 
           return (
             <group key={slot.index} position={[slot.x, 0.012, slot.z]}>
@@ -386,9 +397,9 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
               >
                 <planeGeometry args={[1.64, 1.34]} />
                 <meshBasicMaterial
-                  color={isHovered && canDrop ? '#38bdf8' : canDrop ? '#2563eb' : '#1e3a8a'}
+                  color={isHovered && canDrop ? '#38bdf8' : canDrop ? '#2563eb' : isLight ? '#93c5fd' : '#1e3a8a'}
                   transparent
-                  opacity={isHovered && canDrop ? 0.34 : canDrop ? 0.18 : 0.08}
+                  opacity={isHovered && canDrop ? 0.34 : canDrop ? 0.18 : isLight ? 0.06 : 0.08}
                   depthWrite={false}
                 />
               </mesh>
@@ -403,7 +414,7 @@ export const LabWorkbenchMeshR3F: React.FC<LabWorkbenchMeshR3FProps> = ({
                   <meshBasicMaterial
                     color={accentColor}
                     transparent
-                    opacity={isHovered && canDrop ? 0.95 : canDrop ? 0.68 : 0.28}
+                    opacity={isHovered && canDrop ? 0.95 : canDrop ? 0.68 : isLight ? 0.24 : 0.28}
                     depthWrite={false}
                   />
                 </mesh>

@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -53,59 +52,7 @@ interface InstrumentModelProps {
   running: boolean;
   liveState?: InstrumentLiveState;
   onClick: () => void;
-  onAdjustValue?: (nextValue: number) => void;
   onStartDrag?: (point: THREE.Vector3, pointerId: number, clientX?: number, clientY?: number) => void;
-}
-
-const IN_MODEL_TOGGLE_KINDS = new Set<InstrumentKind>([
-  'knife_switch',
-  'switch_3way',
-  'push_button',
-  'relay_switch',
-  'circuit_breaker',
-  'pn_diode',
-  'laser_pointer',
-]);
-
-function getControlAnchor(kind: InstrumentKind): [number, number, number] {
-  switch (kind) {
-    case 'knife_switch':
-    case 'switch_3way':
-    case 'push_button':
-    case 'relay_switch':
-    case 'circuit_breaker':
-    case 'fuse_holder':
-    case 'pn_diode':
-    case 'fixed_resistor':
-      return [0, 0.24, 0.52];
-    case 'bar_magnet':
-    case 'horseshoe_magnet':
-    case 'iron_filings':
-    case 'compass':
-      return [0, 0.28, 0.48];
-    case 'glass_rod':
-    case 'rubber_rod':
-    case 'ebonite_rod':
-    case 'silk_cloth':
-    case 'fur_cloth':
-      return [0, 0.26, 0.42];
-    case 'van_de_graaff':
-    case 'electroscope':
-    case 'wind_turbine':
-    case 'eddy_pendulum':
-      return [0, 0.46, 0.58];
-    case 'psu':
-    case 'high_voltage_psu':
-    case 'car_battery':
-    case 'ac_generator':
-    case 'signal_generator':
-    case 'transformer':
-    case 'resistor_box':
-    case 'rheostat':
-      return [0, 0.36, 0.62];
-    default:
-      return [0, 0.34, 0.55];
-  }
 }
 
 const BeveledBox: React.FC<{
@@ -352,7 +299,6 @@ export const InstrumentModelR3F: React.FC<InstrumentModelProps> = ({
   running,
   liveState,
   onClick,
-  onAdjustValue,
   onStartDrag,
 }) => {
   const switchPivotRef = useRef<THREE.Group>(null);
@@ -596,13 +542,6 @@ export const InstrumentModelR3F: React.FC<InstrumentModelProps> = ({
   const glowVal = liveState?.bulbGlow ?? 0;
   const motorSpd = liveState?.motorSpeed ?? 0;
   const heatVal = liveState?.heatGlow ?? 0;
-  const isToggleKind = IN_MODEL_TOGGLE_KINDS.has(kind);
-  const hasStepperRange = !isToggleKind && spec.maxValue > spec.minValue;
-  const controlAnchor = useMemo(() => getControlAnchor(kind), [kind]);
-  const formatEmbeddedValue = (v: number) => {
-    const rounded = Number(v.toFixed(spec.stepValue < 1 ? 1 : 0));
-    return spec.unitLabel ? `${rounded} ${spec.unitLabel}` : `${rounded}`;
-  };
 
   return (
     <group
@@ -3532,110 +3471,6 @@ export const InstrumentModelR3F: React.FC<InstrumentModelProps> = ({
           <BananaJack position={[-0.36, 0.18, 0.32]} color="#ef4444" />
           <BananaJack position={[0.36, 0.18, 0.32]} color="#2563eb" />
         </group>
-      )}
-
-      {/* Embedded +/- and toggle controls anchored directly inside the 3D instrument */}
-      {!showTerminals && onAdjustValue && (isToggleKind || hasStepperRange) && (
-        <Html
-          position={controlAnchor}
-          center
-          zIndexRange={[16, 0]}
-          style={{ pointerEvents: 'none' }}
-        >
-          <div
-            dir="rtl"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
-            className={`pointer-events-auto flex items-center gap-0.5 rounded-lg border px-1 py-0.5 shadow-lg select-none ${
-              selected
-                ? 'border-amber-400 bg-[#071429]/95'
-                : 'border-sky-400/55 bg-[#061020]/92 hover:border-sky-300'
-            }`}
-          >
-            {kind === 'switch_3way' ? (
-              <div className="flex items-center gap-0.5">
-                {(
-                  [
-                    [1, 'شحن'],
-                    [0, '0'],
-                    [-1, 'تفريغ'],
-                  ] as const
-                ).map(([v, lbl]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => onAdjustValue(v)}
-                    className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold whitespace-nowrap transition ${
-                      value === v
-                        ? v === 0
-                          ? 'bg-red-500 text-white'
-                          : v < 0
-                            ? 'bg-amber-500 text-[#061020]'
-                            : 'bg-emerald-500 text-[#061020]'
-                        : 'text-sky-200 hover:bg-[#142d54]'
-                    }`}
-                  >
-                    {lbl}
-                  </button>
-                ))}
-              </div>
-            ) : isToggleKind ? (
-              <button
-                type="button"
-                onClick={() => onAdjustValue(value > 0 ? 0 : 1)}
-                className={`rounded px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap transition ${
-                  value > 0
-                    ? 'bg-emerald-500 text-[#061020]'
-                    : 'bg-red-500/85 text-white hover:bg-red-500'
-                }`}
-              >
-                {kind === 'pn_diode'
-                  ? value > 0
-                    ? 'أمامي'
-                    : 'عكسي'
-                  : value > 0
-                    ? 'شغّال'
-                    : 'مطفأ'}
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = Math.max(
-                      spec.minValue,
-                      Number((value - spec.stepValue).toFixed(2))
-                    );
-                    onAdjustValue(next);
-                  }}
-                  disabled={value <= spec.minValue}
-                  className="flex h-5 w-5 items-center justify-center rounded bg-[#10254a] text-xs font-black text-sky-200 hover:bg-[#2563eb] hover:text-white disabled:opacity-35"
-                  title={`إنقاص ${spec.shortLabel}`}
-                >
-                  −
-                </button>
-                <span className="min-w-[38px] px-1 text-center font-mono-num text-[10px] font-extrabold text-sky-100 whitespace-nowrap">
-                  {formatEmbeddedValue(value)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = Math.min(
-                      spec.maxValue,
-                      Number((value + spec.stepValue).toFixed(2))
-                    );
-                    onAdjustValue(next);
-                  }}
-                  disabled={value >= spec.maxValue}
-                  className="flex h-5 w-5 items-center justify-center rounded bg-[#10254a] text-xs font-black text-sky-200 hover:bg-[#2563eb] hover:text-white disabled:opacity-35"
-                  title={`زيادة ${spec.shortLabel}`}
-                >
-                  +
-                </button>
-              </>
-            )}
-          </div>
-        </Html>
       )}
     </group>
   );

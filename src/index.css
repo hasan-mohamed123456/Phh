@@ -137,11 +137,15 @@ html.dark footer {
 }
 
 html.dark .bg-white,
+html.dark .bg-white\/96,
 html.dark .bg-white\/95,
 html.dark .bg-white\/94,
 html.dark .bg-white\/92,
 html.dark .bg-white\/88,
-html.dark .bg-white\/70 {
+html.dark .bg-white\/70,
+html.dark .bg-\[\#fffdf4\],
+html.dark .bg-\[\#fff9db\],
+html.dark .bg-\[\#f8fbff\] {
   background-color: #0b1930 !important;
 }
 
