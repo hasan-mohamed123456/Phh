@@ -1,18 +1,17 @@
 [package]
-name = "physics-lab"
+name = "physics-lab-tauri"
 version = "1.2.0"
-description = "PHYSICS LAB - Interactive 3D Physics Lab"
-authors = ["PHYSICS LAB"]
+description = "Physics Lab 3 Desktop App powered by Rust and Tauri 2"
+authors = ["Physics Lab Team"]
 edition = "2021"
 
-[lib]
-name = "physics_lab_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
-
-[build-dependencies]
-tauri-build = { version = "2", features = [] }
-
 [dependencies]
-tauri = { version = "2", features = [] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+tauri = { version = "2.0", features = [] }
+tauri-plugin-shell = "2.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.0", features = ["full"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

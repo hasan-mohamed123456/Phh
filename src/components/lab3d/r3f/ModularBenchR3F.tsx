@@ -3487,7 +3487,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         {/* Clean Dropdown Menu for Secondary Mobile Controls */}
         {moreMenuOpen && (
           <div
-            className={`animate-hud-drop absolute left-2 top-full z-40 mt-1 grid w-52 grid-cols-2 gap-1.5 rounded-xl border p-2 text-[11px] font-bold shadow-2xl md:hidden ${surfacePanel}`}
+            className={`animate-hud-drop absolute right-2 top-full z-40 mt-1 grid w-52 grid-cols-2 gap-1.5 rounded-xl border p-2 text-[11px] font-bold shadow-2xl md:hidden ${surfacePanel}`}
           >
             {onToggleRunning && (
               <button

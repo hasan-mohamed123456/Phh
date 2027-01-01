@@ -1,23 +1,20 @@
 {
-  "$schema": "https://schema.tauri.app/config/2",
-  "productName": "PHYSICS LAB",
+  "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/dev/toolchains/bundler/schema.json",
+  "productName": "Physics Lab 3",
   "version": "1.2.0",
-  "identifier": "iq.edu.physicslab.v2",
+  "identifier": "com.physicslab.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:3000",
     "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:3000",
     "frontendDist": "../dist"
   },
   "app": {
     "windows": [
       {
-        "label": "main",
-        "title": "PHYSICS LAB v1.2 — المختبر التفاعلي للفيزياء",
-        "width": 1366,
-        "height": 820,
-        "minWidth": 1024,
-        "minHeight": 640,
+        "title": "Physics Lab 3",
+        "width": 1280,
+        "height": 800,
         "resizable": true,
         "fullscreen": false
       }
@@ -28,13 +25,11 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": "all",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
+      "icons/icon.png"
     ]
   }
 }
