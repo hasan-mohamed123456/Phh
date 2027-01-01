@@ -157,9 +157,9 @@ jobs:
       - name: Build Windows EXE directly from APK web bundle (NSIS)
         run: |
           cargo clean --manifest-path src-tauri/Cargo.toml -p physics-lab --release || true
+          trap 'rm -f src-tauri/.tauri-apk-override.json' EXIT
           echo '{"build":{"beforeBuildCommand":"node scripts/apk-to-exe.mjs --verify-only"}}' > src-tauri/.tauri-apk-override.json
           npx tauri build --bundles nsis --config src-tauri/.tauri-apk-override.json
-          rm -f src-tauri/.tauri-apk-override.json
 
       - name: Collect EXE artifacts
         run: |

@@ -222,7 +222,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                 Android (Capacitor)
               </div>
               <p className="mt-1 text-[11px] text-slate-500">
-                الإعداد جاهز في capacitor.config.ts لتوليد APK عبر Android Studio.
+                الإعداد جاهز في capacitor.config.json لتوليد APK عبر Android Studio.
               </p>
             </div>
             <div className="rounded-xl bg-[#f4f7fb] p-3">
