@@ -141,32 +141,157 @@ html.dark .bg-white\/96,
 html.dark .bg-white\/95,
 html.dark .bg-white\/94,
 html.dark .bg-white\/92,
+html.dark .bg-white\/90,
 html.dark .bg-white\/88,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80,
+html.dark .bg-white\/75,
 html.dark .bg-white\/70,
+html.dark .bg-white\/60,
+html.dark .bg-white\/50,
+html.dark .bg-slate-50,
 html.dark .bg-\[\#fffdf4\],
 html.dark .bg-\[\#fff9db\],
-html.dark .bg-\[\#f8fbff\] {
+html.dark .bg-\[\#f8fbff\],
+html.dark .bg-\[\#f8fafc\] {
   background-color: #0b1930 !important;
 }
 
+html.dark .bg-slate-100,
 html.dark .bg-\[\#eff4fb\],
 html.dark .bg-\[\#f4f7fb\],
+html.dark .bg-\[\#f4f7fb\]\/80,
+html.dark .bg-\[\#f4f7fb\]\/70,
+html.dark .bg-\[\#f0f5fc\],
+html.dark .bg-\[\#edf3fb\],
+html.dark .bg-\[\#eff6ff\],
 html.dark .bg-\[\#e8f0fe\] {
   background-color: #10254a !important;
 }
 
+html.dark .bg-slate-200,
+html.dark .bg-slate-200\/80 {
+  background-color: #173059 !important;
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/70,
+html.dark .bg-sky-50 {
+  background-color: rgba(37, 99, 235, 0.16) !important;
+}
+
+html.dark .bg-blue-100,
+html.dark .bg-blue-100\/80 {
+  background-color: rgba(37, 99, 235, 0.28) !important;
+}
+
+html.dark .bg-red-50,
+html.dark .bg-red-100 {
+  background-color: rgba(239, 68, 68, 0.16) !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/60,
+html.dark .bg-yellow-50 {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+}
+
+html.dark .hover\:bg-white:hover,
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-\[\#eff4fb\]:hover,
+html.dark .hover\:bg-\[\#eff6ff\]:hover,
+html.dark .hover\:bg-\[\#e8f0fe\]:hover,
+html.dark .hover\:bg-blue-50:hover,
+html.dark .hover\:bg-blue-100:hover {
+  background-color: #152e58 !important;
+}
+
+html.dark .hover\:bg-red-50:hover,
+html.dark .hover\:bg-red-100:hover {
+  background-color: rgba(239, 68, 68, 0.26) !important;
+}
+
+html.dark .hover\:bg-amber-50:hover,
+html.dark .hover\:bg-amber-100:hover {
+  background-color: rgba(245, 158, 11, 0.24) !important;
+}
+
+html.dark .hover\:bg-emerald-50:hover,
+html.dark .hover\:bg-emerald-100:hover {
+  background-color: rgba(16, 185, 129, 0.25) !important;
+}
+
+html.dark .from-\[\#fef3c7\],
+html.dark .from-amber-50\/70 {
+  --tw-gradient-from: rgba(245, 158, 11, 0.24) !important;
+}
+
+html.dark .to-white,
+html.dark .to-amber-50 {
+  --tw-gradient-to: #0b1930 !important;
+}
+
+html.dark input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='color']),
+html.dark select,
+html.dark textarea {
+  background-color: #0d1d38 !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+  color: #f1f5f9 !important;
+}
+
+html.dark select option {
+  background-color: #0b1930;
+  color: #f1f5f9;
+}
+
 html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-300,
 html.dark .border-slate-300\/80,
+html.dark .border-slate-300\/85,
 html.dark .border-slate-900\/8,
 html.dark .border-slate-900\/6,
-html.dark .border-slate-900\/10 {
+html.dark .border-slate-900\/10,
+html.dark .border-blue-200,
+html.dark .border-blue-300 {
   border-color: rgba(56, 189, 248, 0.24) !important;
+}
+
+html.dark .border-red-200,
+html.dark .border-red-300 {
+  border-color: rgba(248, 113, 113, 0.35) !important;
+}
+
+html.dark .border-emerald-200,
+html.dark .border-emerald-300 {
+  border-color: rgba(52, 211, 153, 0.35) !important;
+}
+
+html.dark .border-amber-200,
+html.dark .border-amber-300 {
+  border-color: rgba(251, 191, 36, 0.35) !important;
 }
 
 html.dark .text-\[\#0f172a\],
 html.dark .text-slate-900,
 html.dark .text-slate-800 {
   color: #f1f5f9 !important;
+}
+
+/* Preserve dark high-contrast ink on bright yellow/amber filled buttons */
+html.dark .bg-\[\#facc15\].text-\[\#0f172a\],
+html.dark .bg-yellow-400.text-\[\#0f172a\],
+html.dark .bg-amber-400.text-\[\#0f172a\],
+html.dark .bg-amber-500.text-\[\#0f172a\],
+html.dark .bg-\[\#fef08a\].text-\[\#0f172a\],
+html.dark .to-\[\#fbbf24\]\/90.text-\[\#0f172a\] {
+  color: #0f172a !important;
 }
 
 html.dark .text-slate-700,
@@ -183,6 +308,28 @@ html.dark .text-amber-900,
 html.dark .text-amber-800,
 html.dark .text-amber-700 {
   color: #fde68a !important;
+}
+
+html.dark .text-blue-900,
+html.dark .text-blue-800,
+html.dark .text-blue-700,
+html.dark .text-\[\#1d4ed8\],
+html.dark .text-sky-800,
+html.dark .text-sky-700 {
+  color: #7dd3fc !important;
+}
+
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .text-red-900,
+html.dark .text-red-800,
+html.dark .text-red-700,
+html.dark .text-red-600 {
+  color: #fca5a5 !important;
 }
 
 /* Clean minimal scrollbars */

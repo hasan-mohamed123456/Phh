@@ -68,28 +68,28 @@ let buzzGain: GainNode | null = null;
 
 export function setElectricalBuzz(active: boolean, intensity: number = 1) {
   try {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-    if (active) {
-      if (!buzzOsc) {
-        buzzOsc = ctx.createOscillator();
-        buzzGain = ctx.createGain();
-        buzzOsc.type = 'sawtooth';
-        buzzOsc.frequency.setValueAtTime(100, ctx.currentTime);
-        buzzGain.gain.setValueAtTime(0.02 * intensity, ctx.currentTime);
-        buzzOsc.connect(buzzGain);
-        buzzGain.connect(ctx.destination);
-        buzzOsc.start();
-      } else if (buzzGain) {
-        buzzGain.gain.setValueAtTime(0.02 * intensity, ctx.currentTime);
-      }
-    } else {
+    if (!active) {
       if (buzzOsc) {
         buzzOsc.stop();
         buzzOsc.disconnect();
         buzzOsc = null;
         buzzGain = null;
       }
+      return;
+    }
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    if (!buzzOsc) {
+      buzzOsc = ctx.createOscillator();
+      buzzGain = ctx.createGain();
+      buzzOsc.type = 'sawtooth';
+      buzzOsc.frequency.setValueAtTime(100, ctx.currentTime);
+      buzzGain.gain.setValueAtTime(0.02 * intensity, ctx.currentTime);
+      buzzOsc.connect(buzzGain);
+      buzzGain.connect(ctx.destination);
+      buzzOsc.start();
+    } else if (buzzGain) {
+      buzzGain.gain.setValueAtTime(0.02 * intensity, ctx.currentTime);
     }
   } catch {
     // Ignore

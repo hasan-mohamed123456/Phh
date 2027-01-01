@@ -194,7 +194,7 @@ export const LawsMathTutorPanel: React.FC<LawsMathTutorPanelProps> = ({
       </div>
 
       {/* Mode Switcher Tabs */}
-      <div className="flex gap-1.5 overflow-x-auto border-b border-slate-200 bg-[#fffdf4] px-3 py-2">
+      <div className="flex flex-wrap gap-1.5 border-b border-slate-200 bg-[#fffdf4] px-3 py-2">
         {(
           [
             ['chat', 'اسأل المساعد', Sparkles],

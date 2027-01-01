@@ -1890,26 +1890,48 @@ export const LabWorkbench3D: React.FC<LabWorkbench3DProps> = ({
         discRim.rotation.x = Math.PI / 2;
         discRim.position.y = 3.12;
         esGrp.add(discRim);
+        // Brass hinge collar connecting stem to gold leaves
+        const leafHinge = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, 0.1, 18),
+          new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.94, roughness: 0.2 })
+        );
+        leafHinge.position.set(0, 1.48, 0);
+        esGrp.add(leafHinge);
         // Gold leaves
         const leafMat = new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.95, roughness: 0.14, side: THREE.DoubleSide });
         const leafL = new THREE.Group();
-        leafL.position.set(-0.04, 1.48, 0);
-        const lmL = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.95, 0.24), leafMat);
-        lmL.position.y = -0.46;
+        leafL.position.set(-0.04, 1.46, 0);
+        const lmL = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.9, 0.22), leafMat);
+        lmL.position.y = -0.45;
         leafL.add(lmL);
         const leafR = new THREE.Group();
-        leafR.position.set(0.04, 1.48, 0);
-        const lmR = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.95, 0.24), leafMat);
-        lmR.position.y = -0.46;
+        leafR.position.set(0.04, 1.46, 0);
+        const lmR = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.9, 0.22), leafMat);
+        lmR.position.y = -0.45;
         leafR.add(lmR);
         esGrp.add(leafL, leafR);
-        // Internal graduated brass protractor arc inside jar
+        // Subtle graduated brass protractor arc centered downward behind the leaves
         const degreeArc = new THREE.Mesh(
-          new THREE.RingGeometry(0.62, 0.72, 24, 1, -Math.PI * 0.85, Math.PI * 0.7),
-          new THREE.MeshStandardMaterial({ color: 0xd4a020, metalness: 0.88, roughness: 0.25, side: THREE.DoubleSide })
+          new THREE.RingGeometry(0.8, 0.85, 28, 1, -Math.PI * 0.78, Math.PI * 0.56),
+          new THREE.MeshStandardMaterial({
+            color: 0xc8a23a,
+            metalness: 0.72,
+            roughness: 0.32,
+            transparent: true,
+            opacity: 0.65,
+            side: THREE.DoubleSide,
+          })
         );
-        degreeArc.position.set(0, 1.48, -0.06);
+        degreeArc.position.set(0, 1.46, -0.14);
         esGrp.add(degreeArc);
+        const tickMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.8, roughness: 0.3 });
+        for (let ti = -3; ti <= 3; ti++) {
+          const ang = -Math.PI / 2 + ti * 0.22;
+          const tick = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.08, 0.01), tickMat);
+          tick.position.set(Math.cos(ang) * 0.77, 1.46 + Math.sin(ang) * 0.77, -0.14);
+          tick.rotation.z = ang + Math.PI / 2;
+          esGrp.add(tick);
+        }
         dynamicRefs.leafLeft = leafL;
         dynamicRefs.leafRight = leafR;
         esGrp.userData.inspectTag = 'electroscope';

@@ -1105,7 +1105,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
             fullscreen
               ? 'flex-1 min-h-0'
               : isMobile
-                ? 'h-[calc(100dvh-232px)] min-h-[350px]'
+                ? 'h-[calc(100dvh-180px)] min-h-[380px]'
                 : 'h-[calc(100dvh-195px)] min-h-[360px] md:h-[calc(100dvh-132px)] md:min-h-[380px]'
           }`}
         >
@@ -1125,6 +1125,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
             cameraResetSignal={cameraResetSignal}
             zoomSignal={zoomSignal}
             isSmartBoard={isSmart}
+            isCompact={isMobile}
             flowSpeedMult={flowSpeedMult}
             theme={theme}
           />
@@ -1146,20 +1147,32 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
           }`}
         >
           {/* Simple Single-Row Stage Toolbar with Top-Down Camera Toggle */}
-          <div className="z-20 flex shrink-0 items-center justify-between gap-1.5 border-b border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur-xl sm:px-3">
+          <div
+            className={`z-20 flex shrink-0 items-center justify-between gap-1.5 border-b px-2 py-1.5 sm:px-3 ${
+              isLight ? 'border-slate-200 bg-white/95' : 'border-sky-500/25 bg-[#09162b]'
+            }`}
+          >
             <div className="flex min-w-0 items-center gap-1.5">
               {activeExp.simMode === 'circuit_rc_visual' && (
                 <button
                   onClick={() => setDragEnabled((v) => !v)}
                   className={`flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold whitespace-nowrap sm:text-xs ${
-                    dragEnabled ? 'bg-[#facc15] text-[#0f172a]' : 'text-slate-800 hover:bg-blue-50'
+                    dragEnabled
+                      ? 'bg-[#2563eb] text-white'
+                      : isLight
+                        ? 'text-slate-800 hover:bg-blue-50'
+                        : 'text-sky-100 hover:bg-[#142d54]'
                   }`}
                 >
                   <Hand className="h-3.5 w-3.5" />
                   {dragEnabled ? 'سحب' : 'تدوير'}
                 </button>
               )}
-              <span className="hidden truncate text-[11px] font-semibold text-amber-900/75 lg:inline">
+              <span
+                className={`truncate text-[11px] font-bold ${
+                  isLight ? 'text-slate-600' : 'text-sky-300/90'
+                }`}
+              >
                 {activeExp.pageLabel}
               </span>
             </div>
@@ -1173,7 +1186,11 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                       v === 'overhead' ? 'top' : v === 'top' ? 'angle' : 'overhead'
                     )
                   }
-                  className="flex items-center gap-1 rounded-lg border border-slate-300/80 bg-blue-50 px-2.5 py-1.5 text-[11px] font-extrabold text-[#0f172a] hover:bg-blue-100 whitespace-nowrap"
+                  className={`flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap ${
+                    isLight
+                      ? 'border-slate-300/80 bg-blue-50 text-[#0f172a] hover:bg-blue-100'
+                      : 'border-sky-500/35 bg-[#0e203d] text-sky-100 hover:border-sky-400 hover:bg-[#142d54]'
+                  }`}
                   title="تغيير زاوية رؤية الطاولة"
                 >
                   {cameraView === 'top' ? 'عمودي 90°' : cameraView === 'overhead' ? 'من الأعلى' : 'مائل 3D'}
@@ -1182,8 +1199,12 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
               <button
                 type="button"
                 onClick={() => setHudHidden((v) => !v)}
-                className={`rounded-lg p-1.5 ${
-                  hudHidden ? 'bg-amber-400/25 text-amber-700' : 'text-amber-900/80 hover:bg-blue-50 hover:text-[#0f172a]'
+                className={`rounded-lg border p-1.5 transition ${
+                  hudHidden
+                    ? 'border-blue-500 bg-[#2563eb] text-white'
+                    : isLight
+                      ? 'border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-[#2563eb]'
+                      : 'border-sky-500/30 bg-[#0e203d] text-sky-200 hover:bg-[#142d54] hover:text-white'
                 }`}
                 title={hudHidden ? 'إظهار القراءات' : 'إخفاء القراءات للتركيز على المجسمات'}
               >
@@ -1198,7 +1219,9 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
               style={{
                 transform: telemetryPos.x || telemetryPos.y ? `translate3d(${telemetryPos.x}px, ${telemetryPos.y}px, 0)` : undefined,
               }}
-              className="z-10 flex shrink-0 flex-col border-b border-slate-200 bg-white/92 px-2.5 py-1.5"
+              className={`z-10 flex shrink-0 flex-col border-b px-2.5 py-1.5 ${
+                isLight ? 'border-slate-200 bg-white/95' : 'border-sky-500/20 bg-[#0b1930]'
+              }`}
             >
               <div className="flex items-center justify-between gap-2 overflow-x-auto">
                 <div className="flex shrink-0 items-center gap-2 sm:gap-3">
@@ -1210,49 +1233,81 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                     onPointerCancel={handleTelemetryDragEnd}
                     onDoubleClick={() => setTelemetryPos({ x: 0, y: 0 })}
                     title="شريط القراءات الحية"
-                    className="hidden sm:inline-flex rounded p-0.5 text-amber-700/60 hover:text-amber-700"
+                    className={`hidden sm:inline-flex rounded p-0.5 ${
+                      isLight ? 'text-blue-600/60 hover:text-blue-700' : 'text-sky-400/60 hover:text-sky-300'
+                    }`}
                   >
                     <GripHorizontal className="h-3.5 w-3.5" />
                   </button>
                   <div className="flex items-baseline gap-1.5 whitespace-nowrap">
-                    <span className="text-[10px] text-slate-800/65">{telemetry.mainLabel}:</span>
-                    <span className="font-mono-num text-xs sm:text-sm font-extrabold text-amber-800">
+                    <span className={`text-[10px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                      {telemetry.mainLabel}:
+                    </span>
+                    <span
+                      className={`font-mono-num text-xs sm:text-sm font-extrabold ${
+                        isLight ? 'text-[#1d4ed8]' : 'text-sky-300'
+                      }`}
+                    >
                       {telemetry.mainValue}
                     </span>
                   </div>
-                  <span className="h-3.5 w-px bg-amber-400/20" />
+                  <span className={`h-3.5 w-px ${isLight ? 'bg-slate-200' : 'bg-sky-500/25'}`} />
                   <div className="flex items-baseline gap-1 whitespace-nowrap">
-                    <span className="text-[10px] text-slate-800/65">{telemetry.sub1Label}:</span>
-                    <span className="font-mono-num text-[11px] font-bold text-slate-800">
+                    <span className={`text-[10px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                      {telemetry.sub1Label}:
+                    </span>
+                    <span
+                      className={`font-mono-num text-[11px] font-bold ${
+                        isLight ? 'text-slate-800' : 'text-slate-100'
+                      }`}
+                    >
                       {telemetry.sub1Value}
                     </span>
                   </div>
-                  <span className="h-3.5 w-px bg-amber-400/20" />
+                  <span className={`h-3.5 w-px ${isLight ? 'bg-slate-200' : 'bg-sky-500/25'}`} />
                   <div className="flex items-baseline gap-1 whitespace-nowrap">
-                    <span className="text-[10px] text-slate-800/65">{telemetry.sub2Label}:</span>
-                    <span className="font-mono-num text-[11px] font-bold text-amber-700">
+                    <span className={`text-[10px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                      {telemetry.sub2Label}:
+                    </span>
+                    <span
+                      className={`font-mono-num text-[11px] font-bold ${
+                        isLight ? 'text-[#2563eb]' : 'text-sky-200'
+                      }`}
+                    >
                       {telemetry.sub2Value}
                     </span>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-md border border-slate-300/80 bg-amber-400/12 px-2 py-0.5 text-[10px] font-bold text-amber-900 whitespace-nowrap">
+                <span
+                  className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${
+                    isLight
+                      ? 'border-blue-200 bg-blue-50 text-[#1d4ed8]'
+                      : 'border-sky-400/35 bg-blue-500/15 text-sky-200'
+                  }`}
+                >
                   {telemetry.status}
                 </span>
               </div>
-              <div className="mt-1 h-0.5 w-full overflow-hidden rounded-full bg-[#eff4fb]">
+              <div
+                className={`mt-1.5 h-1 w-full overflow-hidden rounded-full ${
+                  isLight ? 'bg-[#e8f0fe]' : 'bg-[#10254a]'
+                }`}
+              >
                 <div
                   className={`h-full rounded-full transition-[width,background-color] duration-300 ${
                     simState.isRunning
-                      ? 'bg-gradient-to-l from-yellow-200 via-yellow-400 to-amber-500'
-                      : 'bg-slate-300'
+                      ? 'bg-gradient-to-l from-[#38bdf8] via-[#2563eb] to-[#1d4ed8]'
+                      : isLight
+                        ? 'bg-slate-300'
+                        : 'bg-slate-600'
                   }`}
                   style={{
                     width: `${(() => {
-                      if (!simState.isRunning) return 10;
+                      if (!simState.isRunning) return 8;
                       const num = Math.abs(parseFloat(String(telemetry.mainValue).replace(/[^\d.-]/g, '')) || 0);
-                      if (num === 0) return 12;
+                      if (num === 0) return 6;
                       const scaled = num <= 5 ? num * 24 : num <= 25 ? num * 4 : num <= 100 ? num : Math.min(100, Math.sqrt(num) * 4.5);
-                      return Math.max(22, Math.min(100, Math.round(scaled)));
+                      return Math.max(18, Math.min(100, Math.round(scaled)));
                     })()}%`,
                   }}
                 />
@@ -1263,13 +1318,25 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
           <div className="relative min-h-0 w-full flex-1">
             {/* Floating Slide-Down Chapter & Experiment Browser Drawer */}
             {expPickerOpen && (
-              <div className="animate-hud-drop pointer-events-auto absolute inset-x-2 top-2 z-30 max-h-[65%] overflow-y-auto rounded-2xl border border-amber-400/45 bg-white/95 p-3 shadow-2xl backdrop-blur-md">
-                <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-200 pb-1.5">
-                  <span className="text-xs font-extrabold text-amber-700">اختر الفصل والتجربة</span>
+              <div
+                className={`animate-hud-drop pointer-events-auto absolute inset-x-2 top-2 z-30 max-h-[65%] overflow-y-auto rounded-2xl border p-3 shadow-2xl ${
+                  isLight ? 'border-slate-300 bg-white/98 text-slate-900' : 'border-sky-500/40 bg-[#09162b] text-sky-50'
+                }`}
+              >
+                <div
+                  className={`mb-2 flex items-center justify-between gap-2 border-b pb-1.5 ${
+                    isLight ? 'border-slate-200' : 'border-sky-500/25'
+                  }`}
+                >
+                  <span className={`text-xs font-extrabold ${isLight ? 'text-[#1d4ed8]' : 'text-sky-300'}`}>
+                    اختر الفصل والتجربة
+                  </span>
                   <button
                     type="button"
                     onClick={() => setExpPickerOpen(false)}
-                    className="rounded-md bg-slate-900/8 p-1 text-slate-700 hover:text-[#0f172a]"
+                    className={`rounded-md p-1 ${
+                      isLight ? 'bg-slate-100 text-slate-700 hover:text-[#0f172a]' : 'bg-[#10254a] text-sky-200 hover:text-white'
+                    }`}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1291,8 +1358,10 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                         }}
                         className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold whitespace-nowrap ${
                           activeCh
-                            ? 'bg-[#facc15] text-[#0f172a]'
-                            : 'bg-[#f4f7fb] text-slate-700 hover:text-[#0f172a]'
+                            ? 'bg-[#2563eb] text-white'
+                            : isLight
+                              ? 'bg-[#f4f7fb] text-slate-700 hover:bg-blue-50'
+                              : 'bg-[#10254a] text-sky-200 hover:bg-[#173569]'
                         }`}
                       >
                         فصل {ch}
@@ -1314,12 +1383,14 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                             setViewTab('3d');
                             setExpPickerOpen(false);
                           }}
-                          className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-right text-xs ${
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-right text-xs font-bold ${
                             active
-                              ? exp.isVisualReferenceExtra
-                                ? 'border-amber-400 bg-amber-500/20 text-[#0f172a] font-bold'
-                                : 'border-amber-400 bg-blue-100/80 text-[#0f172a] font-bold'
-                              : 'border-slate-200 bg-[#f4f7fb] text-slate-800 hover:border-amber-400/45'
+                              ? isLight
+                                ? 'border-blue-400 bg-blue-50 text-[#1d4ed8]'
+                                : 'border-sky-400 bg-blue-500/25 text-white'
+                              : isLight
+                                ? 'border-slate-200 bg-[#f4f7fb] text-slate-800 hover:border-blue-300'
+                                : 'border-sky-500/20 bg-[#0d1d38] text-sky-100 hover:border-sky-400/50'
                           }`}
                         >
                           <span className="truncate">{exp.title}</span>
@@ -1350,7 +1421,7 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                   />
                   {/* Compact Horizontal 3D Camera Controls Dock at Top-Left */}
                   <div
-                    className={`pointer-events-auto absolute left-2 top-2 z-20 flex flex-row items-center gap-0.5 rounded-xl border p-0.5 shadow-lg ${
+                    className={`pointer-events-auto absolute left-2 top-2 z-10 flex flex-row items-center gap-0.5 rounded-xl border p-0.5 shadow-lg ${
                       isLight
                         ? 'border-slate-300/85 bg-white/95 text-slate-700'
                         : 'border-sky-400/45 bg-[#09162b]/95 text-sky-200'
@@ -1498,8 +1569,18 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
 
               if (chips.length === 0) return null;
               return (
-                <div className="lab-glass animate-hud-pop pointer-events-auto absolute bottom-12 left-1/2 z-20 flex max-w-[96%] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-xl px-2.5 py-1.5 text-[11px] touch-pan-x">
-                  <span className="shrink-0 font-extrabold text-amber-700 whitespace-nowrap">{title}</span>
+                <div
+                  className={`animate-hud-pop pointer-events-auto absolute bottom-12 left-1/2 z-20 flex max-w-[96%] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-xl border px-2.5 py-1.5 text-[11px] shadow-xl touch-pan-x ${
+                    isLight ? 'border-slate-200 bg-white/98' : 'border-sky-500/35 bg-[#09162b]'
+                  }`}
+                >
+                  <span
+                    className={`shrink-0 font-extrabold whitespace-nowrap ${
+                      isLight ? 'text-[#1d4ed8]' : 'text-sky-300'
+                    }`}
+                  >
+                    {title}
+                  </span>
                   {chips.map((c) => (
                     <button
                       key={c.label}
@@ -1507,8 +1588,10 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                       onClick={c.onClick}
                       className={`shrink-0 rounded-lg px-2.5 py-1 font-bold transition whitespace-nowrap ${
                         c.active
-                          ? 'bg-[#facc15] text-[#0f172a]'
-                          : 'border border-slate-200 bg-[#e8f0fe] text-slate-900 hover:border-amber-400/60'
+                          ? 'bg-[#2563eb] text-white'
+                          : isLight
+                            ? 'border border-slate-200 bg-[#e8f0fe] text-slate-900 hover:border-blue-400'
+                            : 'border border-sky-500/25 bg-[#10254a] text-sky-100 hover:border-sky-400'
                       }`}
                     >
                       {c.label}
@@ -1517,7 +1600,9 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setInspectedTag(null)}
-                    className="shrink-0 rounded-md p-1 text-slate-500 hover:text-[#0f172a]"
+                    className={`shrink-0 rounded-md p-1 ${
+                      isLight ? 'text-slate-500 hover:text-[#0f172a]' : 'text-sky-300 hover:text-white'
+                    }`}
                     title="إغلاق"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -1528,30 +1613,46 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
 
             {/* Floating Steps Overlay directly inside the 3D screen */}
             {showStepsDrawer && (
-              <div className="animate-hud-pop pointer-events-auto absolute inset-x-2 bottom-11 z-30 max-h-[58%] overflow-y-auto rounded-2xl border border-amber-500/30 bg-white/96 p-3.5 shadow-2xl backdrop-blur-md">
-                <div className="mb-2 flex items-center justify-between border-b border-slate-200 pb-1.5">
-                  <span className="text-xs font-extrabold text-amber-700">خطوات العمل والاستنتاج</span>
+              <div
+                className={`animate-hud-pop pointer-events-auto absolute inset-x-2 bottom-11 z-30 max-h-[58%] overflow-y-auto rounded-2xl border p-3.5 shadow-2xl ${
+                  isLight ? 'border-slate-200 bg-white/98 text-slate-900' : 'border-sky-500/40 bg-[#09162b] text-sky-50'
+                }`}
+              >
+                <div
+                  className={`mb-2 flex items-center justify-between border-b pb-1.5 ${
+                    isLight ? 'border-slate-200' : 'border-sky-500/25'
+                  }`}
+                >
+                  <span className={`text-xs font-extrabold ${isLight ? 'text-[#1d4ed8]' : 'text-sky-300'}`}>
+                    خطوات العمل والاستنتاج
+                  </span>
                   <button
                     type="button"
                     onClick={() => setShowStepsDrawer(false)}
-                    className="rounded-md bg-slate-900/8 p-1 text-slate-700 hover:text-[#0f172a]"
+                    className={`rounded-md p-1 ${
+                      isLight ? 'bg-slate-100 text-slate-700 hover:text-[#0f172a]' : 'bg-[#10254a] text-sky-200 hover:text-white'
+                    }`}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 <div className="grid gap-3 md:grid-cols-2">
                   <div>
-                    <h3 className="text-xs font-bold text-amber-700">خطوات العمل</h3>
-                    <ol className="mt-1.5 list-decimal space-y-1 pr-4 text-xs text-slate-800">
+                    <h3 className={`text-xs font-bold ${isLight ? 'text-[#1d4ed8]' : 'text-sky-300'}`}>خطوات العمل</h3>
+                    <ol className={`mt-1.5 list-decimal space-y-1 pr-4 text-xs ${isLight ? 'text-slate-800' : 'text-slate-200'}`}>
                       {activeExp.steps.map((s, idx) => (
                         <li key={idx}>{s}</li>
                       ))}
                     </ol>
                   </div>
                   <div>
-                    <h3 className="text-xs font-bold text-amber-700">الاستنتاج العلمي</h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-800">{activeExp.conclusion}</p>
-                    <p className="mt-1.5 text-[11px] text-slate-500">{activeExp.explanation}</p>
+                    <h3 className={`text-xs font-bold ${isLight ? 'text-[#1d4ed8]' : 'text-sky-300'}`}>الاستنتاج العلمي</h3>
+                    <p className={`mt-1.5 text-xs leading-relaxed ${isLight ? 'text-slate-800' : 'text-slate-200'}`}>
+                      {activeExp.conclusion}
+                    </p>
+                    <p className={`mt-1.5 text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                      {activeExp.explanation}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -1562,20 +1663,28 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
               <button
                 type="button"
                 onClick={() => setHudHidden(false)}
-                className="lab-glass animate-hud-pop pointer-events-auto absolute right-2 bottom-2 z-20 flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:border-amber-400/50"
+                className={`animate-hud-pop pointer-events-auto absolute right-2 bottom-2 z-20 flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold shadow-lg ${
+                  isLight
+                    ? 'border-slate-300 bg-white/95 text-[#1d4ed8]'
+                    : 'border-sky-400/45 bg-[#09162b] text-sky-200'
+                }`}
               >
-                <Eye className="h-3.5 w-3.5 text-amber-700" />
+                <Eye className="h-3.5 w-3.5" />
                 إظهار الواجهة
               </button>
             ) : (
-              <div className="lab-glass animate-hud-pop pointer-events-auto absolute inset-x-2 bottom-1.5 z-20 flex items-center justify-between gap-1.5 overflow-x-auto rounded-xl px-2 py-1 touch-pan-x">
+              <div
+                className={`animate-hud-pop pointer-events-auto absolute inset-x-2 bottom-1.5 z-20 flex items-center justify-between gap-1.5 overflow-x-auto rounded-xl border px-2 py-1 shadow-lg touch-pan-x ${
+                  isLight ? 'border-slate-200 bg-white/95' : 'border-sky-500/35 bg-[#09162b]'
+                }`}
+              >
                 <div className="flex shrink-0 items-center gap-1">
                   <button
                     onClick={() => setSimState((p) => ({ ...p, isRunning: !p.isRunning }))}
-                    className={`flex items-center gap-1 rounded-lg px-3 py-1 text-[11px] font-extrabold whitespace-nowrap shadow-sm ${
+                    className={`flex items-center gap-1 rounded-lg px-3 py-1 text-[11px] font-extrabold text-white whitespace-nowrap shadow-sm ${
                       simState.isRunning
-                        ? 'bg-[#facc15] text-[#0f172a] hover:bg-amber-400'
-                        : 'bg-emerald-500 text-white hover:bg-emerald-400'
+                        ? 'bg-[#2563eb] hover:bg-[#1d4ed8]'
+                        : 'bg-emerald-600 hover:bg-emerald-500'
                     }`}
                   >
                     {simState.isRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -1583,7 +1692,11 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                   </button>
                   <button
                     onClick={resetExperiment}
-                    className="flex items-center gap-1 rounded-lg border border-slate-200 bg-[#e8f0fe] px-2 py-1 text-[11px] font-bold text-slate-800 hover:border-amber-400/45 hover:bg-blue-100 whitespace-nowrap sm:px-2.5"
+                    className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold whitespace-nowrap sm:px-2.5 ${
+                      isLight
+                        ? 'border-slate-200 bg-[#e8f0fe] text-slate-800 hover:bg-blue-100'
+                        : 'border-sky-500/30 bg-[#10254a] text-sky-100 hover:bg-[#173569]'
+                    }`}
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     إعادة
@@ -1594,8 +1707,12 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                     onClick={() => onMarkComplete(activeExp.id)}
                     className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold whitespace-nowrap sm:px-2.5 ${
                       isDone
-                        ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-700'
-                        : 'border-slate-300/80 bg-amber-500/10 text-amber-900 hover:bg-amber-500/20'
+                        ? isLight
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                          : 'border-emerald-400/45 bg-emerald-500/20 text-emerald-200'
+                        : isLight
+                          ? 'border-blue-200 bg-blue-50 text-[#1d4ed8] hover:bg-blue-100'
+                          : 'border-sky-500/30 bg-[#10254a] text-sky-200 hover:bg-[#173569]'
                     }`}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1603,7 +1720,11 @@ export const VirtualLabView: React.FC<VirtualLabViewProps> = ({
                   </button>
                   <button
                     onClick={() => onOpenExperimentCard(activeExp)}
-                    className="rounded-lg border border-slate-200 bg-[#e8f0fe] px-2 py-1 text-[11px] font-bold text-slate-800 hover:border-amber-400/45 hover:text-amber-900 whitespace-nowrap sm:px-2.5"
+                    className={`rounded-lg border px-2 py-1 text-[11px] font-bold whitespace-nowrap sm:px-2.5 ${
+                      isLight
+                        ? 'border-slate-200 bg-[#e8f0fe] text-slate-800 hover:bg-blue-100'
+                        : 'border-sky-500/30 bg-[#10254a] text-sky-100 hover:bg-[#173569]'
+                    }`}
                   >
                     البطاقة
                   </button>

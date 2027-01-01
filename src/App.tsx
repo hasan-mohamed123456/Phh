@@ -93,10 +93,9 @@ export default function App() {
     try {
       const saved = localStorage.getItem('physics-lab-theme');
       if (saved === 'dark' || saved === 'light') return saved;
-      const hour = new Date().getHours();
-      return hour >= 18 || hour < 6 ? 'dark' : 'light';
+      return 'dark';
     } catch {
-      return 'light';
+      return 'dark';
     }
   });
   const [activeExperimentId, setActiveExperimentId] = useState<string>('circuit_ohms_law');
@@ -485,7 +484,7 @@ export default function App() {
       </Suspense>
 
       {/* Clean Airy Footer */}
-      <footer className="mb-20 border-t border-slate-900/6 bg-white/70 px-4 py-2.5 text-center text-[11px] text-slate-500 backdrop-blur-sm no-print md:mb-0 md:py-3">
+      <footer className="mb-24 border-t border-slate-900/6 bg-white/70 px-4 py-3 text-center text-[11px] text-slate-500 backdrop-blur-sm no-print md:mb-0 md:py-3">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
           <span>إعداد المطورين:</span>
           <span className="font-bold text-slate-800">باقر احمد · مصطفى عبد موسى · حسن محمد</span>

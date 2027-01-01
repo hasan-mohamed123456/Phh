@@ -624,6 +624,7 @@ interface ModularBenchR3FProps {
   cameraResetSignal: number;
   zoomSignal: { delta: number; seq: number };
   isSmartBoard?: boolean;
+  isCompact?: boolean;
   flowSpeedMult?: number;
   theme?: 'light' | 'dark';
 }
@@ -793,6 +794,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
   cameraResetSignal,
   zoomSignal,
   isSmartBoard = false,
+  isCompact = false,
   flowSpeedMult = 1,
   theme = 'dark',
 }) => {
@@ -3199,7 +3201,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
     >
       {/* Top Toolbar */}
       <div
-        className={`relative z-20 flex shrink-0 items-center justify-between gap-1 border-b px-2 py-1.5 sm:gap-2 sm:px-3 sm:py-2 ${
+        className={`relative z-40 flex shrink-0 items-center justify-between gap-1 border-b px-2 py-1.5 sm:gap-2 sm:px-3 sm:py-2 ${
           isLight ? 'border-slate-200 bg-white/95' : 'border-sky-500/25 bg-[#09162b]'
         }`}
       >
@@ -3273,7 +3275,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
 
           {presetsOpen && (
             <div
-              className={`animate-hud-drop absolute right-2 top-full z-40 mt-1.5 flex w-68 flex-col gap-1 rounded-2xl border p-2 text-xs shadow-2xl ${surfacePanel}`}
+              className={`animate-hud-drop absolute right-2 top-full z-50 mt-1.5 flex w-68 flex-col gap-1 rounded-2xl border p-2 text-xs shadow-2xl ${surfacePanel}`}
             >
               {circuitItems.length > 0 && (
                 <div
@@ -3345,9 +3347,9 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
             </div>
           )}
 
-          {statusPill && (
+          {!isCompact && statusPill && (
             <span
-              className={`hidden md:inline-block rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap ${statusPill.cls}`}
+              className={`hidden xl:inline-block rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap ${statusPill.cls}`}
             >
               {statusPill.text}
             </span>
@@ -3397,7 +3399,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           </button>
 
           {/* Desktop Quick Controls */}
-          <div className="hidden md:flex items-center gap-1">
+          <div className={isCompact ? 'hidden' : 'hidden md:flex items-center gap-1'}>
             {onToggleRunning && (
               <button
                 type="button"
@@ -3474,7 +3476,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
           <button
             type="button"
             onClick={() => setMoreMenuOpen((v) => !v)}
-            className={`md:hidden rounded-lg border px-2 py-1.5 text-[11px] font-bold whitespace-nowrap ${
+            className={`${isCompact ? 'inline-flex' : 'md:hidden'} rounded-lg border px-2 py-1.5 text-[11px] font-bold whitespace-nowrap ${
               moreMenuOpen
                 ? 'border-blue-500 bg-[#2563eb] text-white'
                 : surfaceBtn
@@ -3487,7 +3489,9 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         {/* Clean Dropdown Menu for Secondary Mobile Controls */}
         {moreMenuOpen && (
           <div
-            className={`animate-hud-drop absolute right-2 top-full z-40 mt-1 grid w-52 grid-cols-2 gap-1.5 rounded-xl border p-2 text-[11px] font-bold shadow-2xl md:hidden ${surfacePanel}`}
+            className={`animate-hud-drop absolute left-2 top-full z-50 mt-1 grid w-52 grid-cols-2 gap-1.5 rounded-xl border p-2 text-[11px] font-bold shadow-2xl ${
+              isCompact ? '' : 'md:hidden'
+            } ${surfacePanel}`}
           >
             {onToggleRunning && (
               <button
@@ -3973,7 +3977,7 @@ export const ModularBenchR3F: React.FC<ModularBenchR3FProps> = ({
         {/* Compact Horizontal 3D Camera Controls Dock at Top-Left (hidden when HUD is hidden) */}
         {!hudHidden && (onZoomIn || onZoomOut || onResetCamera) && (
           <div
-            className={`pointer-events-auto absolute left-2 top-2 z-20 flex flex-row items-center gap-0.5 rounded-xl border p-0.5 shadow-lg ${surfacePanel}`}
+            className={`pointer-events-auto absolute left-2 top-2 z-10 flex flex-row items-center gap-0.5 rounded-xl border p-0.5 shadow-lg ${surfacePanel}`}
           >
             {onZoomIn && (
               <button

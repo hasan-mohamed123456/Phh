@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/dev/toolchains/bundler/schema.json",
+  "$schema": "../gen/schemas/desktop-schema.json",
   "productName": "Physics Lab 3",
   "version": "1.2.0",
   "identifier": "com.physicslab.desktop",
@@ -12,6 +12,7 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "Physics Lab 3",
         "width": 1280,
         "height": 800,
@@ -29,6 +30,9 @@
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico",
       "icons/icon.png"
     ]
   }
